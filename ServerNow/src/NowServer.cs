@@ -291,7 +291,7 @@ namespace NowNet
                             var c = Hub.Config;
                             var info = MiniJson.O("name", c.ServerName, "host", Environment.MachineName, "ver", Kit.Version,
                                 "now", Servers.Now.Running ? (double)Servers.Now.Port : 0.0, "sftp", Servers.Ssh.Running ? (double)Servers.Ssh.Port : 0.0,
-                                "ftp", Servers.Ftp.Running ? (double)Servers.Ftp.Port : 0.0, "dav", Servers.Dav.Running ? (double)Servers.Dav.Port : 0.0, "davTls", Servers.Dav.Tls);
+                                "ftp", Servers.Ftp.Running ? (double)Servers.Ftp.Port : 0.0, "dav", Servers.Dav.Running ? (double)Servers.Dav.Port : 0.0, "davTls", Servers.Dav.Tls, "ftpTls", true);
                             var r = Encoding.UTF8.GetBytes(MiniJson.Write(info));
                             u.Send(r, r.Length, ep);
                         }

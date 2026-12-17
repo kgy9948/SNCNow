@@ -269,7 +269,7 @@ namespace ClientNow
     {
         public sealed class Found
         {
-            public string Name, Host, Address, Version; public int Now, Sftp, Ftp, Dav; public bool DavTls;
+            public string Name, Host, Address, Version; public int Now, Sftp, Ftp, Dav; public bool DavTls, FtpTls;
             public override string ToString() => Name + " (" + Address + ")";
         }
 
@@ -295,7 +295,8 @@ namespace ClientNow
                         var f = new Found
                         {
                             Name = S(o, "name") ?? "?", Host = S(o, "host") ?? "", Address = ep.Address.ToString(), Version = S(o, "ver") ?? "",
-                            Now = (int)L(o, "now"), Sftp = (int)L(o, "sftp"), Ftp = (int)L(o, "ftp"), Dav = (int)L(o, "dav"), DavTls = B(o, "davTls")
+                            Now = (int)L(o, "now"), Sftp = (int)L(o, "sftp"), Ftp = (int)L(o, "ftp"), Dav = (int)L(o, "dav"), DavTls = B(o, "davTls"),
+                            FtpTls = B(o, "ftpTls", true)   // 예전 ServerNow(PC)는 이 값이 없지만 늘 AUTH TLS 를 지원. ServerNow for Android 는 false
                         };
                         // 같은 서버가 랜카드마다 답하므로 하나만 (가장 그럴듯한 LAN 주소로)
                         var dup = res.FirstOrDefault(x => x.Name == f.Name && x.Host == f.Host && x.Now == f.Now && x.Sftp == f.Sftp);

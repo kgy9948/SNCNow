@@ -1,5 +1,11 @@
 # 변경 내역
 
+## 1.2.5 — 2026-12-17
+- ClientNow: 네트워크에서 찾은 ServerNow for Android(폰)에 FTP 로 붙을 때 FTPS 대신 일반 FTP 를 씀 (폰은 TLS 없음)
+- ClientNow: '사이트로 저장'이 켜진 프로토콜 중 가장 좋은 것을 고름 (ClientNow 연결 → SFTP → WebDAV → FTP). 폰 서버를 SFTP 22 로 저장하던 문제
+- ServerNow: 찾기 응답에 FTP TLS 지원 여부(ftpTls) 추가
+- Android: ServerNow · ClientNow for Android 1.0.0 (APK)
+
 ## 1.2.4 — 2026-12-16
 - 고침: 창을 열거나 페이지를 바꿀 때 잠깐 검은 화면 · 반쯤 그린 회색 칸으로 깨져 보이던 문제 (다 그린 뒤 한 번에 보이도록)
 

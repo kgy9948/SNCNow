@@ -872,10 +872,16 @@ namespace ClientNow
                 var btns = new List<Control>();
                 if (x.Now > 0) { var b = new TButton("ClientNow 로 연결 (가장 빠름)", BtnKind.Primary, ""); var xx = x; b.Click += (s, e) => Connect(new Site { Proto = "now", Host = xx.Address, Port = xx.Now == 7980 ? 0 : xx.Now, Parallel = (int)Kit.GetNum("parallel", 4) }); btns.Add(b); }
                 if (x.Sftp > 0) { var b = new TButton("SFTP", BtnKind.Normal, ""); var xx = x; b.Click += (s, e) => Connect(new Site { Proto = "sftp", Host = xx.Address, Port = xx.Sftp == 22 ? 0 : xx.Sftp, Parallel = (int)Kit.GetNum("parallel", 4) }); btns.Add(b); }
-                if (x.Ftp > 0) { var b = new TButton("FTP", BtnKind.Normal, ""); var xx = x; b.Click += (s, e) => Connect(new Site { Proto = "ftpes", Host = xx.Address, Port = xx.Ftp == 21 ? 0 : xx.Ftp, Parallel = (int)Kit.GetNum("parallel", 4) }); btns.Add(b); }
+                if (x.Ftp > 0) { var b = new TButton("FTP", BtnKind.Normal, ""); var xx = x; b.Click += (s, e) => Connect(new Site { Proto = xx.FtpTls ? "ftpes" : "ftp", Host = xx.Address, Port = xx.Ftp == 21 ? 0 : xx.Ftp, Parallel = (int)Kit.GetNum("parallel", 4) }); btns.Add(b); }
                 if (x.Dav > 0) { var b = new TButton("WebDAV", BtnKind.Normal, ""); var xx = x; b.Click += (s, e) => Connect(new Site { Proto = xx.DavTls ? "davs" : "dav", Host = xx.Address, Port = xx.Dav, Parallel = (int)Kit.GetNum("parallel", 4) }); btns.Add(b); }
                 var sv = new TButton("사이트로 저장…", BtnKind.Normal, ""); var x2 = x;
-                sv.Click += (s, e) => { var st = new Site { Name = x2.Name, Proto = x2.Now > 0 ? "now" : "sftp", Host = x2.Address, Port = x2.Now > 0 ? (x2.Now == 7980 ? 0 : x2.Now) : x2.Sftp, Parallel = (int)Kit.GetNum("parallel", 4) }; if (EditSite(st, true)) Banner(I18n.F("사이트 '{0}' 을(를) 저장했습니다.", st.Name), ("닫기", () => Banner(null), false)); };
+                sv.Click += (s, e) => { // 켜져 있는 것 중 가장 좋은 것: ClientNow 연결 → SFTP → WebDAV → FTP (폰의 ServerNow 는 WebDAV · FTP 만)
+                    var st = new Site { Name = x2.Name, Host = x2.Address, Parallel = (int)Kit.GetNum("parallel", 4) };
+                    if (x2.Now > 0) { st.Proto = "now"; st.Port = x2.Now == 7980 ? 0 : x2.Now; }
+                    else if (x2.Sftp > 0) { st.Proto = "sftp"; st.Port = x2.Sftp == 22 ? 0 : x2.Sftp; }
+                    else if (x2.Dav > 0) { st.Proto = x2.DavTls ? "davs" : "dav"; st.Port = x2.Dav; }
+                    else if (x2.Ftp > 0) { st.Proto = x2.FtpTls ? "ftpes" : "ftp"; st.Port = x2.Ftp == 21 ? 0 : x2.Ftp; }
+                    else { st.Proto = "sftp"; } if (EditSite(st, true)) Banner(I18n.F("사이트 '{0}' 을(를) 저장했습니다.", st.Name), ("닫기", () => Banner(null), false)); };
                 btns.Add(sv);
                 Full(card, L.Row(btns.ToArray()));
                 f.Controls.Add(card);
