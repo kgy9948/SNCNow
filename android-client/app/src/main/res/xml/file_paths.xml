@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 열기 · 공유할 파일은 cacheDir/open 에 받아서 넘긴다 -->
+<paths>
+    <cache-path name="open" path="open/" />
+</paths>

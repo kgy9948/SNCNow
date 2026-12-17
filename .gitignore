@@ -4,3 +4,17 @@ obj/
 out/
 *.user
 .vs/
+
+# Android (android-server/ · android-client/)
+**/build/
+**/.gradle/
+**/.kotlin/
+**/.cxx/
+**/.idea/
+*.apk
+*.aab
+**/local.properties
+**/signing/
+*.jks
+*.keystore
+**/keystore.properties
