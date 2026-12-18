@@ -20,6 +20,9 @@
 - **트래픽 · 리소스 제한**: 제한 없음 · 균형 · 절약 · 직접 설정 — 속도(전체 · 연결당 · 사용자당), 동시 연결 수, CPU 우선순위, 효율 모드, 사용자별 따로
 - SFTP 공개 키 로그인: 사용자마다 authorized_keys 형식의 키 등록 (Ed25519 · ECDSA · RSA-SHA2). ClientNow 는 ssh-agent · ~/.ssh 기본 키 · 키 파일(OpenSSH · PEM · PKCS#8)을 먼저 써 보고 안 되면 비밀번호
 - NowLink: LauncherNow 의 '앱 연결' 한 번으로 이 PC 의 ClientNow 에 비밀번호 없이 등록 (토큰은 이 PC(127.0.0.1)에서만 통함)
+- 지운 파일은 Windows 휴지통으로 (기본), IP 허용 · 차단 목록(CIDR), 사용자 사용 기한
+- 웹 공유 링크: 로그인 없이 파일(폴더는 ZIP)을 받는 주소, 기한 · 한 번만 받기
+- 실험실 (기본 꺼짐): 🧪 미끼 사용자 이름 · 큰 네트워크 버퍼 · 올린 파일 SHA-256 기록 · 숨김 파일 감추기
 
 ## ClientNow 기능
 - 내 PC ↔ 서버 두 창, 끌어다 놓기(탐색기에서도), 폴더 통째로, 전송 대기열(동시 전송 · 취소 · 다시 시도 · 남은 시간)
@@ -52,6 +55,8 @@ ServerNow set sftp-port 2222 · ServerNow set dav on · ServerNow set lan-only o
 ServerNow smb add Photos D:\Photos --write        # Windows 공유 (관리자)
 ServerNow status · fingerprint · log -n 50 · autostart on
 ServerNow nowlink pair --json                    # 이 PC 의 ClientNow 를 비밀번호 없이 (LauncherNow '앱 연결' 이 씀)
+ServerNow set recycle on · set deny-ips "203.0.113.0/24" · user expire guest 2027-01-31
+ServerNow links · links del <id> · lab list · lab on hash
 
 ClientNow ls sftp://me@nas.local/Photos
 ClientNow get now://192.168.0.10 /Work/render.mov --to D:\Down

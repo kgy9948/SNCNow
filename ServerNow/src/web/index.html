@@ -127,12 +127,14 @@ input[type=checkbox]{accent-color:var(--acc);width:16px;height:16px;cursor:point
       <button class="btn" id="bRefresh" data-t>새로 고침</button>
       <input class="in grow" id="filter" data-ph="이 폴더에서 찾기">
       <button class="btn" id="bNew" data-t>새 폴더</button>
+      <button class="btn" id="bLinks" data-t>내 링크</button>
       <button class="btn pri" id="bUpload" data-t>올리기</button>
       <input type="file" id="fileIn" multiple class="hidden">
     </div>
     <div class="tool hidden" id="selBar">
       <span id="selInfo"></span><span class="grow"></span>
       <button class="btn" id="bDl" data-t>받기</button>
+      <button class="btn" id="bShare" data-t>링크</button>
       <button class="btn" id="bRen" data-t>이름 바꾸기</button>
       <button class="btn danger" id="bDel" data-t>지우기</button>
     </div>
@@ -183,7 +185,13 @@ const EN = {"공유된 파일에 접속합니다":"Sign in to the shared files",
 "CPU 우선순위":"CPU priority","낮음":"Low","낮은 편":"Below normal","보통":"Normal","높은 편":"Above normal","효율 모드":"Efficiency mode","관리자 비밀번호":"Administrator password","지금 비밀번호":"Current password","새 비밀번호 (8자 이상)":"New password (8+ characters)",
 "바꾸기":"Change","저장했습니다":"Saved","바꾼 포트로 다시 접속하세요":"Reconnect on the new port","새 비밀번호 (바꾸지 않으려면 비워 두기)":"New password (leave empty to keep)","폴더 고르기":"Choose folder","이 폴더 선택":"Select this folder","위로":"Up",
 "사용자 {0} 을(를) 지울까요?":"Delete user {0}?","모든 활동":"All activity","최근 활동":"Recent activity","테마":"Theme","자동":"Auto","다크":"Dark","라이트":"Light","읽기 · 쓰기 허용":"Allow write","ClientNow 연결됨":"ClientNow linked","공개 키 {0}개":"{0} public key(s)",
-"Windows 공유 · 자동 실행 · NowLink 는 이 PC 의 ServerNow 창에서 바꿉니다 (관리자 권한이 필요).":"Windows sharing, autostart and NowLink are changed in the ServerNow window on this PC (needs admin rights)."};
+"Windows 공유 · 자동 실행 · NowLink 는 이 PC 의 ServerNow 창에서 바꿉니다 (관리자 권한이 필요).":"Windows sharing, autostart and NowLink are changed in the ServerNow window on this PC (needs admin rights).",
+"링크":"Link","내 링크":"My links","공유 링크":"Share link","공유 링크 만들기":"Create share link","기한":"Expires","1일":"1 day","7일":"7 days","30일":"30 days","기한 없음":"No expiry","한 번만 받기":"Single download",
+"로그인 없이 이 주소로 받을 수 있습니다. 주소는 지금만 보이니 복사해 두세요.":"Anyone with this address can download without signing in. The address is shown only now — copy it.","복사":"Copy","복사했습니다":"Copied","만들었습니다":"Created",
+"폴더는 ZIP 으로 받습니다.":"Folders are downloaded as ZIP.","아직 없습니다":"None yet","끝남":"Ended","{0} 까지":"until {0}","{0}번 받음":"{0} download(s)","링크를 끊을까요?":"Disable this link?",
+"{0}개를 지울까요? Windows 휴지통으로 갑니다.":"Delete {0} item(s)? They go to the Windows Recycle Bin.","휴지통으로 지우기":"Delete to Recycle Bin","허용 주소":"Allowed addresses","차단 주소":"Blocked addresses",
+"주소 또는 범위(CIDR)를 쉼표로 — 예: 192.168.0.20, 10.0.0.0/8. 허용을 적으면 그 주소에서만 (이 PC 자신은 늘 허용).":"Addresses or CIDR ranges separated by commas — e.g. 192.168.0.20, 10.0.0.0/8. If allowed addresses are set, only they can connect (this PC is always allowed).",
+"공유 링크 (웹)":"Share links (web)","사용 기한":"Expires on","기한 지남":"Expired","비우면 기한 없음":"Leave empty for no expiry","too many links":"Too many links (max 200)"};
 const LANG = (navigator.language||"ko").toLowerCase().startsWith("ko") ? "ko" : "en";
 const T = (s,...a) => { let r = LANG==="en" && EN[s] ? EN[s] : s; a.forEach((v,i)=> r = r.replace("{"+i+"}", v)); return r; };
 document.documentElement.lang = LANG;
@@ -207,8 +215,8 @@ function cycleTheme(){ theme = THEMES[(THEMES.indexOf(theme)+1)%3]; localStorage
 function $(id){ return document.getElementById(id); }
 function h(tag, attrs, ...kids){ const e = document.createElement(tag); if (attrs) for (const k in attrs){ const v = attrs[k]; if (k==="class") e.className=v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else if (k==="html") e.innerHTML=v; else if (v!==false && v!=null) e.setAttribute(k, v===true?"":v); } for (const k of kids.flat()) if (k!=null && k!==false) e.append(k.nodeType ? k : document.createTextNode(k)); return e; }
 // ───── 서버 오류 문구 → 화면 언어 ─────
-const ERRK = {"A shared folder itself cannot be changed":"공유 폴더 자체는 바꿀 수 없습니다","File is in use":"다른 프로그램이 쓰는 중인 파일입니다","Invalid character in name":"이름에 쓸 수 없는 글자","No shared folders":"보이는 폴더가 없습니다","Outside of the shared folders":"공유 폴더 밖입니다","Permission denied":"권한이 없습니다","Read-only folder":"읽기 전용 폴더입니다","Reserved name":"쓸 수 없는 이름","The root is read-only":"맨 위에는 만들 수 없습니다. 폴더를 먼저 여세요","Already exists":"이미 있습니다","Cannot move a directory to another drive":"폴더를 다른 드라이브로 옮길 수 없습니다","Is a directory":"폴더입니다","No such file":"없는 파일입니다","No such path":"없는 경로","Directory not empty":"폴더가 비어 있지 않습니다","wrong password":"아이디 또는 비밀번호가 맞지 않습니다","banned":"너무 많이 틀려 잠시 막혔습니다. 15분 뒤에 다시 하세요","exists":"같은 이름이 이미 있습니다","not found":"찾을 수 없습니다","admin only":"관리자만 할 수 있습니다","user only":"사용자 계정으로 로그인하세요","no admin password":"웹 관리가 꺼져 있습니다 (관리자 비밀번호 없음)","bad request":"잘못된 요청입니다","length required":"크기를 알 수 없습니다"};
-const ERRE = {"wrong password":"Wrong user name or password","banned":"Too many failed attempts. Try again in 15 minutes","exists":"An item with that name already exists","관리자 비밀번호는 8자 이상이어야 합니다.":"The admin password must be at least 8 characters.","보이는 폴더를 하나 이상 추가하세요.":"Add at least one visible folder.","비밀번호는 4자 이상이어야 합니다.":"The password must be at least 4 characters.","쓸 수 없는 폴더 이름":"Folder name not allowed","없는 폴더":"No such folder","이름은 영문 · 숫자 · . _ - 로 1~32자입니다.":"Names are 1–32 letters, digits, . _ or -.","지금 비밀번호가 맞지 않습니다.":"The current password is wrong.","없는 사용자":"No such user","이미 있는 사용자":"User already exists","no admin password":"Web admin is off (no admin password)"};
+const ERRK = {"A shared folder itself cannot be changed":"공유 폴더 자체는 바꿀 수 없습니다","File is in use":"다른 프로그램이 쓰는 중인 파일입니다","Invalid character in name":"이름에 쓸 수 없는 글자","No shared folders":"보이는 폴더가 없습니다","Outside of the shared folders":"공유 폴더 밖입니다","Permission denied":"권한이 없습니다","Read-only folder":"읽기 전용 폴더입니다","Reserved name":"쓸 수 없는 이름","The root is read-only":"맨 위에는 만들 수 없습니다. 폴더를 먼저 여세요","Already exists":"이미 있습니다","Cannot move a directory to another drive":"폴더를 다른 드라이브로 옮길 수 없습니다","Is a directory":"폴더입니다","No such file":"없는 파일입니다","No such path":"없는 경로","Directory not empty":"폴더가 비어 있지 않습니다","wrong password":"아이디 또는 비밀번호가 맞지 않습니다","banned":"너무 많이 틀려 잠시 막혔습니다. 15분 뒤에 다시 하세요","exists":"같은 이름이 이미 있습니다","not found":"찾을 수 없습니다","admin only":"관리자만 할 수 있습니다","user only":"사용자 계정으로 로그인하세요","no admin password":"웹 관리가 꺼져 있습니다 (관리자 비밀번호 없음)","bad request":"잘못된 요청입니다","length required":"크기를 알 수 없습니다","too many links":"링크가 너무 많습니다 (최대 200개)"};
+const ERRE = {"wrong password":"Wrong user name or password","banned":"Too many failed attempts. Try again in 15 minutes","exists":"An item with that name already exists","관리자 비밀번호는 8자 이상이어야 합니다.":"The admin password must be at least 8 characters.","보이는 폴더를 하나 이상 추가하세요.":"Add at least one visible folder.","비밀번호는 4자 이상이어야 합니다.":"The password must be at least 4 characters.","쓸 수 없는 폴더 이름":"Folder name not allowed","없는 폴더":"No such folder","이름은 영문 · 숫자 · . _ - 로 1~32자입니다.":"Names are 1–32 letters, digits, . _ or -.","지금 비밀번호가 맞지 않습니다.":"The current password is wrong.","없는 사용자":"No such user","이미 있는 사용자":"User already exists","no admin password":"Web admin is off (no admin password)","잘못된 주소":"Invalid address","날짜는 yyyy-MM-dd 로":"Use a yyyy-MM-dd date","too many links":"Too many links (max 200)"};
 function errText(m){ const M = LANG==="ko" ? ERRK : ERRE; if (M[m]) return M[m];
   const i = m.indexOf(": "); if (i > 0 && M[m.slice(0,i)]) return M[m.slice(0,i)] + ": " + m.slice(i+2); return m; }
 async function api(path, body, method){
@@ -309,7 +317,7 @@ function render(){
 }
 function upd(){
   const n = sel.size; $("selBar").classList.toggle("hidden", n===0); $("selInfo").textContent = T("{0}개 선택", n);
-  $("bRen").disabled = n !== 1 || !canWrite; $("bDel").disabled = !canWrite; $("selAll").checked = n>0 && n===items.length;
+  $("bRen").disabled = n !== 1 || !canWrite; $("bDel").disabled = !canWrite; $("bShare").disabled = n !== 1; $("selAll").checked = n>0 && n===items.length;
 }
 document.querySelectorAll(".fl th.s").forEach(th => th.onclick = () => { const k = th.dataset.k; if (sortK===k) sortD = -sortD; else { sortK = k; sortD = 1; } render(); });
 $("selAll").onclick = e => { sel = new Set(e.target.checked ? items.map(i=>i.n) : []); render(); };
@@ -318,7 +326,7 @@ $("bRefresh").onclick = () => go(cwd);
 $("bUp").onclick = () => go(cwd.replace(/\/[^/]*$/,"") || "/");
 $("bNew").onclick = async () => { const n = await ask(T("새 폴더 이름")); if (!n) return; try { await api("mkdir", {p:J(cwd,n)}); go(cwd); } catch (x) { toast(x.message); } };
 $("bRen").onclick = async () => { const o = [...sel][0]; const n = await ask(T("새 이름"), o); if (!n || n===o) return; try { await api("mv", {from:J(cwd,o), to:J(cwd,n)}); go(cwd); } catch (x) { toast(x.message); } };
-$("bDel").onclick = async () => { if (!await confirmBox(T("{0}개를 지울까요? 되돌릴 수 없습니다.", sel.size), true)) return; try { await api("rm", {ps:[...sel].map(n=>J(cwd,n))}); go(cwd); } catch (x) { toast(x.message); go(cwd); } };
+$("bDel").onclick = async () => { if (!await confirmBox(T(me && me.recycle ? "{0}개를 지울까요? Windows 휴지통으로 갑니다." : "{0}개를 지울까요? 되돌릴 수 없습니다.", sel.size), true)) return; try { await api("rm", {ps:[...sel].map(n=>J(cwd,n))}); go(cwd); } catch (x) { toast(x.message); go(cwd); } };
 $("bDl").onclick = () => {
   const ns = [...sel], one = ns.length===1 && !items.find(i=>i.n===ns[0]).d;
   const a = h("a",{href: one ? "/dl?p="+encodeURIComponent(J(cwd,ns[0])) : "/zip?" + ns.map(n=>"p="+encodeURIComponent(J(cwd,n))).join("&"), download:""});
@@ -331,6 +339,32 @@ document.addEventListener("keydown", e => {
   else if ((e.key==="Backspace" || (e.altKey && e.key==="ArrowUp")) && cwd!=="/") { e.preventDefault(); $("bUp").click(); }
   else if (e.key==="a" && (e.ctrlKey||e.metaKey)) { e.preventDefault(); $("selAll").checked = true; $("selAll").onclick({target:{checked:true}}); }
 });
+// ───── 공유 링크: 로그인 없이 받는 주소 (폴더는 ZIP) ─────
+function linkState(l){ return (l.dead ? T("끝남") : l.expires ? T("{0} 까지", l.expires.slice(0,16)) : T("기한 없음")) + " · " + (l.max ? l.count + "/" + l.max : T("{0}번 받음", l.count)); }
+$("bShare").onclick = async () => {
+  const n = [...sel][0], it = items.find(i=>i.n===n); if (!it) return;
+  const days = h("select",{class:"in"}); [[1,"1일"],[7,"7일"],[30,"30일"],[0,"기한 없음"]].forEach(([v,t]) => days.append(h("option",{value:v},T(t)))); days.value = 7;
+  const once = sw(false);
+  const body = h("div",{style:"width:min(440px,84vw)"}, h("div",{class:"sub",style:"margin-bottom:10px;word-break:break-all"}, J(cwd,n)),
+    h("div",{class:"grid2",style:"margin-top:0"}, h("span",null,T("기한")), days, h("span",null,T("한 번만 받기")), once), it.d ? h("div",{class:"sub",style:"margin-top:8px"},T("폴더는 ZIP 으로 받습니다.")) : null);
+  if (!await modal(T("공유 링크 만들기"), body, [{t:T("취소"),v:false},{t:T("만들기"),pri:true}])) return;
+  try {
+    const j = await api("share", {p:J(cwd,n), days:+days.value, max: once.val() ? 1 : 0});
+    const url = location.origin + j.url, box = h("input",{class:"in",style:"width:min(460px,84vw)",value:url,readonly:true});
+    const copy = h("button",{class:"btn pri",type:"button",onclick:async()=>{ try { await navigator.clipboard.writeText(url); } catch { box.select(); document.execCommand("copy"); } toast(T("복사했습니다")); }},T("복사"));
+    await modal(T("공유 링크"), h("div",null, h("div",{class:"sub",style:"max-width:460px;margin-bottom:10px"},T("로그인 없이 이 주소로 받을 수 있습니다. 주소는 지금만 보이니 복사해 두세요.")), box, h("div",{class:"row",style:"margin-top:10px"},copy)), [{t:T("닫기")}]);
+  } catch (x) { toast(x.message); }
+};
+$("bLinks").onclick = async () => {
+  const host = h("div",{style:"width:min(560px,86vw);max-height:60vh;overflow:auto"});
+  async function load(){ host.innerHTML = ""; try { const j = await api("shares");
+    if (!j.links.length) { host.append(h("div",{class:"sub"},T("아직 없습니다"))); return; }
+    j.links.forEach(l => host.append(h("div",{class:"row",style:"justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"},
+      h("div",{style:"min-width:0"}, h("div",{style:"overflow:hidden;text-overflow:ellipsis;white-space:nowrap",title:l.path}, l.path), h("div",{class:"sub",style:"font-size:12px"}, linkState(l))),
+      h("button",{class:"btn danger",style:"height:28px",onclick:async()=>{ if (!await confirmBox(T("링크를 끊을까요?"), true)) return; await api("unshare",{id:l.id}); load(); }},T("끊기"))))); } catch (x) { toast(x.message); } }
+  load();
+  await modal(T("내 링크"), host, [{t:T("닫기")}]);
+};
 function preview(it){
   const p = J(cwd,it.n), k = kind(it.n), url = "/dl?inline=1&p=" + encodeURIComponent(p);
   let body;
@@ -435,9 +469,9 @@ function drawUsers(m){
   const tb = h("tbody");
   st.users.forEach(u => tb.append(h("tr",{class:"it"},
     h("td",null,h("b",null,u.name)),
-    h("td",null,h("span",{class:"tag"+(u.enabled?" ok":"")},T(u.enabled?"사용":"사용 안 함"))),
+    h("td",null,h("span",{class:"tag"+(u.enabled&&!u.expired?" ok":"")},T(!u.enabled?"사용 안 함":u.expired?"기한 지남":"사용"))),
     h("td",{class:"sub"}, u.mounts.map(x => x.name + (x.write?"":" ("+T("읽기 전용")+")")).join(", ")),
-    h("td",{class:"sub"}, [u.keys ? T("공개 키 {0}개", u.keys) : "", u.linked ? T("ClientNow 연결됨") : "", u.maxKBs>0 ? (u.maxKBs/1024).toFixed(1)+" MB/s" : ""].filter(Boolean).join(" · ")),
+    h("td",{class:"sub"}, [u.keys ? T("공개 키 {0}개", u.keys) : "", u.linked ? T("ClientNow 연결됨") : "", u.maxKBs>0 ? (u.maxKBs/1024).toFixed(1)+" MB/s" : "", u.expires ? T("사용 기한")+" "+u.expires : ""].filter(Boolean).join(" · ")),
     h("td",{class:"sub"}, u.lastLogin),
     h("td",{class:"row",style:"flex-wrap:nowrap"}, h("button",{class:"btn",style:"height:28px",onclick:()=>editUser(u)},T("편집")),
       h("button",{class:"btn danger",style:"height:28px",onclick:async()=>{ if (!await confirmBox(T("사용자 {0} 을(를) 지울까요?", u.name), true)) return; await api("a/userdel",{name:u.name}); refresh(); }},T("지우기"))))));
@@ -458,6 +492,7 @@ async function editUser(u){
   const mounts = u.mounts.map(x => ({...x}));
   const name = h("input",{class:"in",value:u.name,disabled:!isNew}), pass = h("input",{class:"in",type:"password",autocomplete:"new-password"});
   const en = sw(u.enabled), own = sw(u.maxKBs>=0 || u.maxConn>=0);
+  const exp = h("input",{class:"in",type:"date",style:"width:170px",value:u.expires||"",title:T("비우면 기한 없음")});
   const kb = h("input",{class:"in",type:"number",min:0,step:"0.5",style:"width:110px",value:u.maxKBs>0?(u.maxKBs/1024):0}), cn = h("input",{class:"in",type:"number",min:0,style:"width:90px",value:u.maxConn>0?u.maxConn:0});
   const ml = h("div",{class:"mounts"});
   const drawM = () => { ml.innerHTML = ""; mounts.forEach((x,i) => { const w = sw(x.write, v => x.write = v); const nm = h("input",{class:"in",value:x.name,style:"width:130px",oninput:e=>x.name=e.target.value});
@@ -465,7 +500,7 @@ async function editUser(u){
   drawM();
   const add = h("button",{class:"btn",type:"button",onclick:async()=>{ const p = await pickDir(); if (p) { mounts.push({name:p.replace(/[\\/]+$/,"").split(/[\\/]/).pop().replace(":","")||"Drive",path:p,write:false}); drawM(); } }},"+ "+T("폴더 추가"));
   const body = h("div",{style:"width:min(620px,86vw)"},
-    h("div",{class:"grid2",style:"margin-top:0"}, h("span",null,T("이름")), name, h("span",null,T(isNew?"비밀번호":"새 비밀번호 (바꾸지 않으려면 비워 두기)")), pass, h("span",null,T("사용")), en),
+    h("div",{class:"grid2",style:"margin-top:0"}, h("span",null,T("이름")), name, h("span",null,T(isNew?"비밀번호":"새 비밀번호 (바꾸지 않으려면 비워 두기)")), pass, h("span",null,T("사용")), en, h("span",null,T("사용 기한")), exp),
     h("h3",{style:"margin:18px 0 4px"},T("보이는 폴더")), ml, h("div",{style:"margin-top:8px"},add),
     h("div",{class:"row",style:"margin-top:18px"}, own, h("span",null,T("이 사용자만 따로 제한"))),
     h("div",{class:"row",style:"margin-top:8px"}, h("span",{class:"sub"},T("속도 제한 (MB/s)")), kb, h("span",{class:"sub"},T("동시 연결")), cn, h("span",{class:"sub"},T("0 = 제한 없음"))));
@@ -473,7 +508,7 @@ async function editUser(u){
     const ok = await modal(isNew ? T("사용자 추가") : u.name, body, [{t:T("취소"),v:false},{t:T(isNew?"만들기":"저장"),pri:true}]);
     if (!ok) return;
     try { await api("a/user", {isNew, name:name.value.trim(), pass:pass.value, enabled:en.val(), mounts,
-      maxKBs: own.val() ? Math.round((+kb.value||0)*1024) : -1, maxConn: own.val() ? (+cn.value||0) : -1}); toast(T("저장했습니다")); refresh(); return; }
+      maxKBs: own.val() ? Math.round((+kb.value||0)*1024) : -1, maxConn: own.val() ? (+cn.value||0) : -1, expires: exp.value||""}); toast(T("저장했습니다")); refresh(); return; }
     catch (x) { toast(x.message); }
   }
 }
@@ -487,8 +522,11 @@ function drawSettings(m){
     h("span",null,"FTP PASV"), h("div",{class:"row"}, (ctl.pasvMin = h("input",{class:"in",type:"number",style:"width:110px",value:c.pasvMin})), "~", (ctl.pasvMax = h("input",{class:"in",type:"number",style:"width:110px",value:c.pasvMax}))),
     h("span",null,T("서버 이름")), (ctl.serverName = h("input",{class:"in",value:c.serverName}))));
   const sec = h("div",{class:"card"}, h("h3",null,T("보안")));
-  [["lanOnly","같은 네트워크(LAN · VPN)에서만 접속 허용"],["ftpTlsRequired","FTP 는 암호화(FTPS) 연결만 받기"],["davTls","WebDAV 를 HTTPS 로"],["webTls","웹을 HTTPS 로 (자체 서명 인증서)"],["discovery","같은 네트워크의 ClientNow 가 이 서버를 찾을 수 있게"]]
+  [["lanOnly","같은 네트워크(LAN · VPN)에서만 접속 허용"],["ftpTlsRequired","FTP 는 암호화(FTPS) 연결만 받기"],["davTls","WebDAV 를 HTTPS 로"],["webTls","웹을 HTTPS 로 (자체 서명 인증서)"],["discovery","같은 네트워크의 ClientNow 가 이 서버를 찾을 수 있게"],["recycle","휴지통으로 지우기"]]
     .forEach(([k,t]) => { ctl[k] = sw(c[k]); sec.append(h("div",{class:"row",style:"margin-top:10px"}, ctl[k], h("span",null,T(t)))); });
+  ctl.allowIps = h("input",{class:"in",value:c.allowIps||"",style:"width:min(420px,70vw)"}); ctl.denyIps = h("input",{class:"in",value:c.denyIps||"",style:"width:min(420px,70vw)"});
+  sec.append(h("div",{class:"grid2"}, h("span",null,T("허용 주소")), ctl.allowIps, h("span",null,T("차단 주소")), ctl.denyIps),
+    h("div",{class:"sub",style:"margin-top:6px;font-size:12px"},T("주소 또는 범위(CIDR)를 쉼표로 — 예: 192.168.0.20, 10.0.0.0/8. 허용을 적으면 그 주소에서만 (이 PC 자신은 늘 허용).")));
   if (st.server.tls) sec.append(h("div",{class:"sub",style:"margin-top:10px;font-size:12px;word-break:break-all"},"TLS SHA256 " + st.server.tls));
   // 트래픽 · 리소스
   const lim = h("div",{class:"card"}, h("h3",null,T("트래픽 · 리소스")));
@@ -509,7 +547,12 @@ function drawSettings(m){
   const op = h("input",{class:"in",type:"password",autocomplete:"current-password"}), np = h("input",{class:"in",type:"password",autocomplete:"new-password"});
   const pw = h("div",{class:"card"}, h("h3",null,T("관리자 비밀번호")), h("div",{class:"grid2"}, h("span",null,T("지금 비밀번호")), op, h("span",null,T("새 비밀번호 (8자 이상)")), np, h("span"),
     h("div",null, h("button",{class:"btn",onclick:async()=>{ try { await api("a/adminpw",{old:op.value,new:np.value}); op.value = np.value = ""; toast(T("저장했습니다")); } catch (x) { toast(x.message); } }},T("바꾸기")))));
-  m.append(pp, sec, lim, h("div",{class:"row",style:"margin-bottom:14px"}, save), pw, h("div",{class:"sub"},T("Windows 공유 · 자동 실행 · NowLink 는 이 PC 의 ServerNow 창에서 바꿉니다 (관리자 권한이 필요).")));
+  const lk = h("div",{class:"card"}, h("h3",null,T("공유 링크 (웹)")));
+  if (!(st.links||[]).length) lk.append(h("div",{class:"sub"},T("아직 없습니다")));
+  (st.links||[]).forEach(l => lk.append(h("div",{class:"row",style:"justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"},
+    h("div",{style:"min-width:0"}, h("div",{style:"overflow:hidden;text-overflow:ellipsis;white-space:nowrap"}, h("b",null,l.user), "  ", l.path), h("div",{class:"sub",style:"font-size:12px"}, linkState(l))),
+    h("button",{class:"btn danger",style:"height:28px",onclick:async()=>{ if (!await confirmBox(T("링크를 끊을까요?"), true)) return; await api("a/unshare",{id:l.id}); refresh(); }},T("끊기")))));
+  m.append(pp, sec, lim, h("div",{class:"row",style:"margin-bottom:14px"}, save), lk, pw, h("div",{class:"sub"},T("Windows 공유 · 자동 실행 · NowLink 는 이 PC 의 ServerNow 창에서 바꿉니다 (관리자 권한이 필요).")));
 }
 
 applyTheme();

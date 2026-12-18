@@ -52,6 +52,7 @@ namespace NowNet
                 try { s = _l.AcceptSocket(); } catch { break; }
                 var ip = Net.Clean((s.RemoteEndPoint as IPEndPoint)?.Address);
                 if (!Hub.Accept(ip, out var why)) { try { s.Close(); } catch { } continue; }
+                Labs.Tune(s);
                 lock (_socks) _socks.Add(s);
                 new Thread(() =>
                 {

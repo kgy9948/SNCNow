@@ -138,8 +138,18 @@ namespace NowNet
     public sealed class LimitedFileStream : FileStream
     {
         readonly Vfs _fs;
+        /// <summary>쓰기로 연 파일의 가상 경로 (실험실: 다 올린 뒤 SHA-256 기록)</summary>
+        public string Virtual;
+        bool _wrote;
         public LimitedFileStream(Vfs fs, string path, FileMode mode, FileAccess access, FileShare share, int buffer, FileOptions opt = FileOptions.None)
             : base(path, mode, access, share, buffer, opt) { _fs = fs; }
+
+        protected override void Dispose(bool disposing)
+        {
+            string name = null; try { name = Name; } catch { }
+            base.Dispose(disposing);
+            if (disposing && _wrote && Virtual != null && name != null) Labs.QueueHash(name, Virtual, _fs?.UserName ?? "");
+        }
 
         public override int Read(byte[] array, int offset, int count)
         {
@@ -154,6 +164,7 @@ namespace NowNet
             int d = Throttle.Delay(_fs, count, false);
             if (d > 0) Thread.Sleep(d);
             base.Write(array, offset, count);
+            _wrote = true;
         }
 
         public override async Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken ct)
@@ -169,6 +180,7 @@ namespace NowNet
             int d = Throttle.Delay(_fs, count, false);
             if (d > 0) await Task.Delay(d, ct).ConfigureAwait(false);
             await base.WriteAsync(buffer, offset, count, ct).ConfigureAwait(false);
+            _wrote = true;
         }
     }
 }

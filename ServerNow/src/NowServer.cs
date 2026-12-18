@@ -126,11 +126,11 @@ namespace NowNet
             {
                 // NowLink: 이 PC 의 ClientNow (LauncherNow 가 짝지어 줌) — 원격 주소에서는 통하지 않음
                 var hsh = User.HashToken(token);
-                u = Hub.Config.Users.FirstOrDefault(x => x.Enabled && x.LinkHash.Length > 0 && x.LinkHash == hsh);
+                u = Hub.Config.Users.FirstOrDefault(x => x.Active && x.LinkHash.Length > 0 && x.LinkHash == hsh);
                 if (u == null) { Thread.Sleep(700); Fail("link expired", "auth"); return true; }
                 _main = true; token = null;
             }
-            if (u == null || !u.Enabled)
+            if (u == null || !u.Active)
             {
                 u = Hub.Login(S(r, "user"), S(r, "pass"), Ip, "ClientNow");
                 if (u == null) { Thread.Sleep(700); Fail("login failed", "auth"); return !Hub.IsBanned(Ip); }

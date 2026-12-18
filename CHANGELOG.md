@@ -1,5 +1,21 @@
 # 변경 내역
 
+## 1.3.0 — 2026-12-18
+- ServerNow: **휴지통으로 지우기** (기본 켜짐) — SFTP · FTP · WebDAV · ClientNow · 웹에서 지운 파일 · 폴더가 Windows 휴지통으로 가서 되살릴 수 있음 (설정 › 보안, CLI `set recycle on|off`)
+- ServerNow: **IP 허용 · 차단 목록** — 주소나 범위(CIDR, 예: 10.0.0.0/8)로 접속을 허용하거나 막음. 허용 목록을 적으면 그 주소에서만, 이 PC 자신은 늘 허용 (설정 › 보안, 웹 관리, CLI `set allow-ips` · `set deny-ips`)
+- ServerNow: **사용자 사용 기한** — 날짜가 지나면 그 사용자는 로그인 못 함 (사용자 › 편집, 웹 관리, CLI `user expire <이름> <날짜|never>`, `user add --expires`)
+- ServerNow: **웹 공유 링크** — 웹에서 파일 · 폴더를 고르고 '링크' → 로그인 없이 받는 주소 (폴더는 ZIP). 기한(1 · 7 · 30일 · 없음) · 한 번만 받기, '내 링크' 에서 끊기. 토큰은 해시로만 저장, 모르는 링크는 로그인 실패처럼 셈 (설정 › 공유 링크, CLI `links`)
+- ServerNow: **실험실** (설정 맨 아래, 모두 기본 꺼짐 · CLI `lab list|on|off`) — 🧪 미끼 사용자 이름(root · admin 등으로 시도하면 1시간 차단), 🧪 큰 네트워크 버퍼(4 MB), 🧪 올린 파일 SHA-256 기록, 🧪 숨김 파일 감추기
+- ClientNow: ServerNow 와 버전 맞춤 (바뀐 기능 없음)
+
+---
+- ServerNow: **Delete to Recycle Bin** (on by default) — files and folders deleted over SFTP, FTP, WebDAV, ClientNow or the web go to the Windows Recycle Bin and can be restored
+- ServerNow: **IP allow/block lists** — allow or block addresses or CIDR ranges; with an allow list only those addresses (plus this PC) can connect
+- ServerNow: **User expiry dates** — a user can no longer sign in after the date
+- ServerNow: **Web share links** — pick a file or folder on the web and press 'Link' to get a sign-in-free download address (folders as ZIP), with expiry (1/7/30 days or none) and single-download option; tokens are stored only as hashes
+- ServerNow: **Labs** (bottom of Settings, all off by default) — 🧪 decoy user names (1-hour block), 🧪 large 4 MB network buffers, 🧪 SHA-256 log of uploads, 🧪 hide hidden files
+- ClientNow: version aligned with ServerNow (no changes)
+
 ## 1.2.5 — 2026-12-17
 - ClientNow: 네트워크에서 찾은 ServerNow for Android(폰)에 FTP 로 붙을 때 FTPS 대신 일반 FTP 를 씀 (폰은 TLS 없음)
 - ClientNow: '사이트로 저장'이 켜진 프로토콜 중 가장 좋은 것을 고름 (ClientNow 연결 → SFTP → WebDAV → FTP). 폰 서버를 SFTP 22 로 저장하던 문제

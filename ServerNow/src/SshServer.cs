@@ -54,6 +54,7 @@ namespace NowNet
                 try { s = _l.AcceptSocket(); } catch { break; }
                 var ip = (s.RemoteEndPoint as IPEndPoint)?.Address;
                 if (!Hub.Accept(ip, out var why)) { Hub.Event(Name, "", ip, "접속 거부: " + why); try { s.Close(); } catch { } continue; }
+                Labs.Tune(s);
                 new Thread(() => Serve(s)) { IsBackground = true, Name = "sftp-conn" }.Start();
             }
         }

@@ -74,6 +74,8 @@ namespace ServerNow
                     case "nowlink": case "link": return LinkCmd(a);
                     case "fingerprint": case "keys": return Fingerprints();
                     case "log": return LogCmd(a);
+                    case "links": case "link-list": return LinksCmd(a);
+                    case "lab": case "labs": return LabCmd(a);
                     case "selftest": return SelfTest();
                     case "version": Cli.Out("ServerNow " + Kit.Version); return 0;
                     case "help": Help(); return 0;
@@ -94,12 +96,16 @@ namespace ServerNow
             Cli.Out("  user list                     " + I18n.T("사용자 목록"));
             Cli.Out("  user add <name> [--password P] [--path DIR] [--write]");
             Cli.Out("  user del|passwd|enable|disable <name>");
+            Cli.Out("  user expire <name> <yyyy-MM-dd|never>   " + I18n.T("사용 기한 (그날까지 로그인 가능)"));
             Cli.Out("  user key <name> list|add <file.pub>|del <n>   " + I18n.T("SFTP 공개 키 로그인"));
             Cli.Out("  mount add <user> <path> [--name N] [--write]   " + I18n.T("사용자에게 폴더 공유"));
             Cli.Out("  mount del <user> <name>");
             Cli.Out("  set <key> <value>             sftp|ftp|dav|now|discovery|lan-only|ftp-tls-required|dav-tls on|off,");
             Cli.Out("                                sftp-port|ftp-port|dav-port|now-port|pasv-min|pasv-max <n>, name <text>");
             Cli.Out("                                web|web-tls on|off, web-port <n>, admin-password <pw>, admin-off   " + I18n.T("웹 (탐색기 · 관리)"));
+            Cli.Out("                                recycle on|off, allow-ips \"<list>\", deny-ips \"<list>\"   " + I18n.T("휴지통 · IP 허용 · 차단 (빈 값 \"\" = 없음)"));
+            Cli.Out("  links [list] | links del <id> | links clear   " + I18n.T("웹 공유 링크"));
+            Cli.Out("  lab list | lab on|off <name>   " + I18n.T("실험실 (불안정할 수 있음)"));
             Cli.Out("  smb list | smb add <name> <path> [--user U] [--write] | smb del <name>   " + I18n.T("Windows 파일 공유 (관리자)"));
             Cli.Out("  autostart quiet|uac|off|status  " + I18n.T("로그온할 때 자동 실행: quiet = 조용히 (작업 스케줄러, 관리자), uac = UAC 창으로 확인"));
             Cli.Out("  nowlink pair [--user U] | unpair | status   " + I18n.T("이 PC 의 ClientNow 를 비밀번호 없이 연결"));
@@ -215,6 +221,8 @@ namespace ServerNow
                         if (!ValidName(name)) { Cli.Err(I18n.T("사용자 이름은 영문 · 숫자 · . _ - 로 1~32자")); return 2; }
                         string path = Cli.Opt(a, "--path"); bool write = Cli.Flag(a, "--write");
                         var u = new User { Name = name };
+                        string ex = Cli.Opt(a, "--expires");
+                        if (ex != null) { if (User.ParseDay(ex) == null) { Cli.Err(I18n.T("날짜는 yyyy-MM-dd 로")); return 2; } u.Expires = ex.Trim(); }
                         u.SetPassword(NewPassword(a));
                         if (path != null)
                         {
@@ -265,6 +273,15 @@ namespace ServerNow
                             u0.Keys.RemoveAt(idx - 1); c.Save(); Cli.Out(I18n.T("지웠습니다.")); return 0;
                         }
                         Cli.Err(I18n.F("알 수 없는 명령: {0}", op)); return 2;
+                    }
+                case "expire": case "expires":
+                    {
+                        if (u0 == null) { Cli.Err(I18n.F("없는 사용자: {0}", name)); return 1; }
+                        string d = a.Count > 0 ? a[0].Trim() : "";
+                        if (d == "never" || d == "none" || d == "off" || d == "") u0.Expires = "";
+                        else if (User.ParseDay(d) == null) { Cli.Err(I18n.T("날짜는 yyyy-MM-dd 로")); return 2; }
+                        else u0.Expires = d;
+                        c.Save(); Cli.Out(u0.Expires.Length > 0 ? u0.Name + " → " + u0.Expires : I18n.T("기한 없음")); return 0;
                     }
                 case "enable": case "disable":
                     if (u0 == null) { Cli.Err(I18n.F("없는 사용자: {0}", name)); return 1; }
@@ -324,10 +341,63 @@ namespace ServerNow
                 case "sftp-port": c.SftpPort = P(); break; case "ftp-port": c.FtpPort = P(); break; case "dav-port": c.DavPort = P(); break; case "now-port": c.NowPort = P(); break;
                 case "pasv-min": c.PasvMin = P(); break; case "pasv-max": c.PasvMax = P(); break;
                 case "name": c.ServerName = v; break;
+                case "recycle": c.Recycle = B(); break;
+                case "allow-ips": case "deny-ips":
+                    {
+                        var bad = IpList.Invalid(v);
+                        if (bad.Count > 0) throw new Exception(I18n.T("주소 형식이 아닙니다") + ": " + string.Join(", ", bad));
+                        if (k == "allow-ips") c.AllowIps = IpList.Normalize(v); else c.DenyIps = IpList.Normalize(v);
+                        v = IpList.Normalize(v); break;
+                    }
                 default: Cli.Err(I18n.F("알 수 없는 설정: {0}", k)); return 2;
             }
             c.Save(); Cli.Out(k + " = " + v);
             return 0;
+        }
+
+        static int LinksCmd(List<string> a)
+        {
+            var c = Hub.Config;
+            string sub = a.Count > 0 ? a[0].ToLowerInvariant() : "list"; if (a.Count > 0) a.RemoveAt(0);
+            switch (sub)
+            {
+                case "list": case "ls":
+                    if (Cli.Json) { Cli.JsonOut(c.Links.Select(l => l.Public()).ToList()); return 0; }
+                    if (c.Links.Count == 0) { Cli.Out(I18n.T("공유 링크가 없습니다.")); return 0; }
+                    Cli.Table(new[] { "id", I18n.T("사용자"), I18n.T("경로"), I18n.T("기한"), I18n.T("받은 횟수"), I18n.T("상태") },
+                        c.Links.Select(l => (IList<string>)new[] { l.Id, l.User, l.Path, l.Expires.Length > 0 ? l.Expires : "-", l.Max > 0 ? l.Count + "/" + l.Max : l.Count.ToString(), l.Dead ? I18n.T("끝남") : I18n.T("켜짐") }));
+                    return 0;
+                case "del": case "rm":
+                    if (a.Count == 0) { Cli.Err("links del <id>"); return 2; }
+                    if (!ShareLink.Remove(a[0])) { Cli.Err(I18n.F("없는 이름: {0}", a[0])); return 1; }
+                    Cli.Out(I18n.T("지웠습니다.")); return 0;
+                case "clear":
+                    if (!Cli.Confirm(I18n.T("공유 링크를 모두 끊을까요? 받은 사람들은 더 이상 받을 수 없습니다."))) return 1;
+                    c.Links.Clear(); c.Save(); Cli.Out(I18n.T("지웠습니다.")); return 0;
+            }
+            Cli.Err(I18n.F("알 수 없는 명령: {0}", sub)); return 2;
+        }
+
+        static int LabCmd(List<string> a)
+        {
+            string sub = a.Count > 0 ? a[0].ToLowerInvariant() : "list"; if (a.Count > 0) a.RemoveAt(0);
+            if (sub == "list" || sub == "ls")
+            {
+                if (Cli.Json) { Cli.JsonOut(Labs.All.Select(x => (object)MiniJson.O("name", x.Key, "on", Labs.On(x.Key), "title", I18n.T(x.Name))).ToList()); return 0; }
+                Cli.Out(I18n.T("실험 기능은 불안정하거나 예고 없이 바뀌거나 빠질 수 있습니다. 문제가 생기면 끄세요."));
+                Cli.Table(new[] { I18n.T("이름"), I18n.T("상태"), I18n.T("내용") }, Labs.All.Select(x => (IList<string>)new[] { x.Key, OnOff(Labs.On(x.Key)), I18n.T(x.Name) }));
+                return 0;
+            }
+            if ((sub == "on" || sub == "off") && a.Count > 0)
+            {
+                var it = Labs.All.FirstOrDefault(x => x.Key.Equals(a[0], StringComparison.OrdinalIgnoreCase));
+                if (it == null) { Cli.Err(I18n.F("없는 이름: {0}", a[0])); return 1; }
+                if (sub == "on" && it.Confirm != null && !Cli.Confirm(I18n.T(it.Confirm))) return 1;
+                Labs.Set(it.Key, sub == "on");
+                Cli.Out(it.Key + " = " + OnOff(sub == "on") + "  (" + I18n.T("실행 중인 ServerNow 는 다시 시작하면 따릅니다") + ")");
+                return 0;
+            }
+            Cli.Err("lab list | lab on|off <name>"); return 2;
         }
 
         static int SmbCmd(List<string> a)

@@ -160,6 +160,7 @@ namespace NowNet
             }
             catch (Exception ex) { throw VfsException.From(ex); }
             var en = items.GetEnumerator();
+            bool hide = Labs.On("hidehidden");
             while (true)
             {
                 VEntry e = null;
@@ -168,6 +169,7 @@ namespace NowNet
                     if (!en.MoveNext()) break;
                     var i = en.Current;
                     if ((i.Attributes & FileAttributes.Hidden) != 0 && (i.Attributes & FileAttributes.System) != 0) continue;  // $RECYCLE.BIN 등
+                    if (hide && ((i.Attributes & FileAttributes.Hidden) != 0 || i.Name.StartsWith("."))) continue;   // 실험실: 숨김 파일 감추기
                     e = FromFs(i, i.Name, p);
                 }
                 catch (UnauthorizedAccessException) { continue; }
@@ -195,7 +197,7 @@ namespace NowNet
         {
             NeedWrite(p);
             if (Directory.Exists(p.Local)) throw new VfsException(VErr.IsDir, "Is a directory");
-            try { return new LimitedFileStream(this, p.Local, mode, read ? FileAccess.ReadWrite : FileAccess.Write, FileShare.ReadWrite | FileShare.Delete, 1); }
+            try { return new LimitedFileStream(this, p.Local, mode, read ? FileAccess.ReadWrite : FileAccess.Write, FileShare.ReadWrite | FileShare.Delete, 1) { Virtual = p.Virtual }; }
             catch (Exception ex) { throw VfsException.From(ex); }
         }
 
@@ -210,6 +212,8 @@ namespace NowNet
         {
             NeedWrite(p);
             if (!Directory.Exists(p.Local)) throw new VfsException(File.Exists(p.Local) ? VErr.NotDir : VErr.NoSuchFile, "Not a directory");
+            // 빈 폴더는 그냥 지우고, 안에 든 것과 함께 지울 때만 휴지통으로 (설정 › 보안 › 휴지통)
+            if (recursive && Hub.Config.Recycle && Directory.EnumerateFileSystemEntries(p.Local).Any() && Recycle.Send(p.Local)) return;
             try { Directory.Delete(p.Local, recursive); } catch (Exception ex) { throw VfsException.From(ex); }
         }
 
@@ -222,6 +226,7 @@ namespace NowNet
             {
                 var a = File.GetAttributes(p.Local);
                 if ((a & FileAttributes.ReadOnly) != 0) File.SetAttributes(p.Local, a & ~FileAttributes.ReadOnly);
+                if (Hub.Config.Recycle && Recycle.Send(p.Local)) return;
                 File.Delete(p.Local);
             }
             catch (Exception ex) { throw VfsException.From(ex); }

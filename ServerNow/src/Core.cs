@@ -58,6 +58,12 @@ namespace NowNet
         }
         /// <summary>이 사용자만의 속도(KB/s) · 연결 수 — −1 = 공통 설정을 따름, 0 = 제한 없음</summary>
         public int MaxKBs = -1, MaxConn = -1;
+        /// <summary>이 날짜(yyyy-MM-dd)가 지나면 로그인 못 함. 빈칸 = 만료 없음 (그날 23:59 까지는 됨)</summary>
+        public string Expires = "";
+        public static DateTime? ParseDay(string s) => DateTime.TryParseExact((s ?? "").Trim(), "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var d) ? d : (DateTime?)null;
+        public bool Expired => ParseDay(Expires) is DateTime d && DateTime.Now.Date > d.Date;
+        /// <summary>켜져 있고 만료되지 않음 = 로그인할 수 있음</summary>
+        public bool Active => Enabled && !Expired;
         public Vfs Fs() => new Vfs(Mounts) { UserName = Name };
     }
 
@@ -73,6 +79,12 @@ namespace NowNet
         public User Admin = new User { Name = "admin" };
         public Limits Limits = new Limits();
         public List<User> Users = new List<User>();
+        /// <summary>지운 파일을 Windows 휴지통으로 (휴지통이 없는 드라이브는 바로 지워짐)</summary>
+        public bool Recycle = true;
+        /// <summary>IP 허용 · 차단 목록 (주소 또는 CIDR, 쉼표 · 줄바꿈으로 구분). 허용이 비면 모두 (같은 네트워크 제한은 따로)</summary>
+        public string AllowIps = "", DenyIps = "";
+        /// <summary>웹 공유 링크 (로그인 없이 받기)</summary>
+        public List<ShareLink> Links = new List<ShareLink>();
 
         public static string FilePath => Path.Combine(Kit.DataDir, "server.json");
         static readonly object L = new object();
@@ -96,6 +108,8 @@ namespace NowNet
                 c.ServerName = MiniJson.Str(o, "serverName") ?? c.ServerName;
                 c.Limits = Limits.FromJson(MiniJson.Get(o, "limits"));
                 c.Web = B("web", false); c.WebTls = B("webTls", false); c.WebPort = N("webPort", c.WebPort);
+                c.Recycle = B("recycle", true); c.AllowIps = MiniJson.Str(o, "allowIps") ?? ""; c.DenyIps = MiniJson.Str(o, "denyIps") ?? "";
+                foreach (var lo in MiniJson.Arr(MiniJson.Get(o, "links")) ?? new List<object>()) { var l = ShareLink.FromJson(lo); if (l != null) c.Links.Add(l); }
                 var ao = MiniJson.Get(o, "admin");
                 if (ao != null) c.Admin = new User { Name = "admin", Salt = MiniJson.Str(ao, "salt") ?? "", Hash = MiniJson.Str(ao, "hash") ?? "", Iter = (int)MiniJson.Num(ao, 60000, "iter") };
                 foreach (var uo in MiniJson.Arr(MiniJson.Get(o, "users")) ?? new List<object>())
@@ -104,7 +118,8 @@ namespace NowNet
                     {
                         Name = MiniJson.Str(uo, "name") ?? "", Salt = MiniJson.Str(uo, "salt") ?? "", Hash = MiniJson.Str(uo, "hash") ?? "",
                         Iter = (int)MiniJson.Num(uo, 60000, "iter"), Enabled = MiniJson.Bool(uo, true, "enabled"), LastLogin = MiniJson.Str(uo, "lastLogin") ?? "", LinkHash = MiniJson.Str(uo, "link") ?? "",
-                        MaxKBs = (int)MiniJson.Num(uo, -1, "maxKBs"), MaxConn = (int)MiniJson.Num(uo, -1, "maxConn")
+                        MaxKBs = (int)MiniJson.Num(uo, -1, "maxKBs"), MaxConn = (int)MiniJson.Num(uo, -1, "maxConn"),
+                        Expires = MiniJson.Str(uo, "expires") ?? ""
                     };
                     foreach (var ko in MiniJson.Arr(MiniJson.Get(uo, "keys")) ?? new List<object>()) if (ko is string ks && User.KeyBlob(ks) != null) u.Keys.Add(ks.Trim());
                     foreach (var mo in MiniJson.Arr(MiniJson.Get(uo, "mounts")) ?? new List<object>())
@@ -121,8 +136,9 @@ namespace NowNet
             var o = MiniJson.O("sftp", Sftp, "ftp", Ftp, "dav", Dav, "now", Now, "discovery", Discovery, "lanOnly", LanOnly, "ftpTlsRequired", FtpTlsRequired, "davTls", DavTls,
                 "sftpPort", (double)SftpPort, "ftpPort", (double)FtpPort, "davPort", (double)DavPort, "nowPort", (double)NowPort, "pasvMin", (double)PasvMin, "pasvMax", (double)PasvMax,
                 "serverName", ServerName, "limits", Limits.ToJson(),
-                "web", Web, "webTls", WebTls, "webPort", (double)WebPort, "admin", MiniJson.O("salt", Admin.Salt, "hash", Admin.Hash, "iter", (double)Admin.Iter),
-                "users", Users.Select(u => (object)MiniJson.O("name", u.Name, "salt", u.Salt, "hash", u.Hash, "iter", (double)u.Iter, "enabled", u.Enabled, "lastLogin", u.LastLogin, "link", u.LinkHash, "maxKBs", (double)u.MaxKBs, "maxConn", (double)u.MaxConn, "keys", u.Keys.Select(k => (object)k).ToList(),
+                "web", Web, "webTls", WebTls, "webPort", (double)WebPort, "recycle", Recycle, "allowIps", AllowIps, "denyIps", DenyIps,
+                "links", Links.Select(l => l.ToJson()).ToList(), "admin", MiniJson.O("salt", Admin.Salt, "hash", Admin.Hash, "iter", (double)Admin.Iter),
+                "users", Users.Select(u => (object)MiniJson.O("name", u.Name, "salt", u.Salt, "hash", u.Hash, "iter", (double)u.Iter, "enabled", u.Enabled, "lastLogin", u.LastLogin, "link", u.LinkHash, "maxKBs", (double)u.MaxKBs, "maxConn", (double)u.MaxConn, "expires", u.Expires, "keys", u.Keys.Select(k => (object)k).ToList(),
                     "mounts", u.Mounts.Select(m => (object)MiniJson.O("name", m.Name, "path", m.Path, "write", m.Write)).ToList())).ToList());
             lock (L)
             {
@@ -166,8 +182,10 @@ namespace NowNet
         public static User Login(string name, string pw, IPAddress ip, string proto)
         {
             if (IsBanned(ip)) return null;
+            if (Labs.Decoy(name, ip, proto)) return null;
             var u = Config.Find(name ?? "");
             bool ok = false;
+            if (u != null && u.Enabled && u.Expired) { new User().SetPassword(pw ?? ""); Event(proto, name, ip, "로그인 거부: 기한이 지난 사용자"); return null; }
             if (u != null && u.Enabled)
             {
                 var key = CacheKey(u, pw);
@@ -193,8 +211,9 @@ namespace NowNet
         public static User LoginKey(string name, byte[] blob, bool probe, bool sigOk, IPAddress ip, string proto)
         {
             if (IsBanned(ip)) return null;
+            if (Labs.Decoy(name, ip, proto)) return null;
             var u = Config.Find(name ?? "");
-            bool ok = u != null && u.Enabled && u.HasKey(blob);
+            bool ok = u != null && u.Active && u.HasKey(blob);
             if (probe) return ok ? u : null;
             if (!ok || !sigOk) { Fail(ip); Event(proto, name, ip, "로그인 실패 (공개 키)"); return null; }
             lock (Fails) Fails.Remove(ip?.ToString() ?? "");
@@ -218,6 +237,12 @@ namespace NowNet
                 if (l.Count >= 8) { Bans[k] = DateTime.UtcNow.AddMinutes(15); l.Clear(); Event("", "", ip, "15분 차단 (로그인 8번 실패)"); }
             }
         }
+        /// <summary>지정한 시간 동안 막음 (실험실의 미끼 이름 등)</summary>
+        public static void Ban(IPAddress ip, TimeSpan d)
+        {
+            if (ip == null) return;
+            lock (Fails) Bans[ip.ToString()] = DateTime.UtcNow + d;
+        }
         public static bool IsBanned(IPAddress ip)
         {
             if (ip == null) return false;
@@ -229,7 +254,10 @@ namespace NowNet
         {
             why = null;
             if (IsBanned(ip)) { why = "차단된 주소"; return false; }
-            if (Config.LanOnly && !IsLan(ip)) { why = "로컬 네트워크 밖"; return false; }
+            var c = Config;
+            if (IpList.Match(c.DenyIps, ip)) { why = "차단 목록의 주소"; return false; }
+            if (c.LanOnly && !IsLan(ip)) { why = "로컬 네트워크 밖"; return false; }
+            if (!IpList.Allowed(c.AllowIps, ip)) { why = "허용 목록 밖"; return false; }
             return true;
         }
 

@@ -54,6 +54,7 @@ namespace NowNet
                 try { s = _l.AcceptSocket(); } catch { break; }
                 var ip = Net.Clean((s.RemoteEndPoint as IPEndPoint)?.Address);
                 if (!Hub.Accept(ip, out _)) { try { s.Close(); } catch { } continue; }
+                Labs.Tune(s);
                 lock (_socks) _socks.Add(s);
                 new Thread(() =>
                 {
@@ -218,7 +219,7 @@ namespace NowNet
             string ck = r["Cookie"] ?? "", tok = null;
             foreach (var part in ck.Split(';')) { var t = part.Trim(); if (t.StartsWith("sn=")) tok = t.Substring(3); }
             if (tok == null || !Tokens.TryGetValue(tok, out var s) || !s.Ip.Equals(Ip)) return null;
-            if (!s.Admin && (Hub.Config.Find(s.User) is User u ? !u.Enabled : true)) { End(s); return null; }
+            if (!s.Admin && (Hub.Config.Find(s.User) is User u ? !u.Active : true)) { End(s); return null; }
             s.Until = now + Idle;
             return s;
         }
@@ -248,12 +249,13 @@ namespace NowNet
                 return;
             }
             var q = ParseQuery(r.Query);
+            if (r.Method == "GET" && path.StartsWith("/s/")) { ShareGet(r, path.Substring(3)); return; }
             if (r.Method == "GET" && (path == "/dl" || path == "/zip"))
             {
                 var s = Session(r);
                 if (s == null || s.Admin) { Err(401, "login"); return; }
-                if (path == "/dl") Download(r, s, q.TryGetValue("p", out var p) ? p : "/", q.ContainsKey("inline"));
-                else Zip(s, (q.TryGetValue("p", out var ps) ? ps : "").Split('\n').Where(x => x.Length > 0).ToList());
+                if (path == "/dl") Download(r, s.Fs, s.User, s.Hs, q.TryGetValue("p", out var p) ? p : "/", q.ContainsKey("inline"));
+                else Zip(s.Fs, s.User, s.Hs, (q.TryGetValue("p", out var ps) ? ps : "").Split('\n').Where(x => x.Length > 0).ToList());
                 return;
             }
             if (!path.StartsWith("/api/")) { Err(404, "not found"); return; }
@@ -265,7 +267,7 @@ namespace NowNet
             if (api == "me")
             {
                 if (ss == null) { Json(MiniJson.O("ok", false, "server", Hub.Config.ServerName, "admin", Hub.Config.Admin.Hash.Length > 0)); return; }
-                Json(MiniJson.O("ok", true, "user", ss.User, "role", ss.Admin ? "admin" : "user", "server", Hub.Config.ServerName, "version", Kit.Version));
+                Json(MiniJson.O("ok", true, "user", ss.User, "role", ss.Admin ? "admin" : "user", "server", Hub.Config.ServerName, "version", Kit.Version, "recycle", Hub.Config.Recycle));
                 return;
             }
             if (ss == null) { Err(401, "login"); return; }
@@ -373,13 +375,70 @@ namespace NowNet
                     }
                     Hub.Event("Web", s.User, Ip, "지움 " + n + "개"); Ok(); return;
                 }
+                case "share":
+                {
+                    // 공유 링크 만들기: 로그인 없이 받는 주소 (파일, 폴더는 ZIP)
+                    var b = ReadJson(); var vp = fs.Resolve(MiniJson.Str(b, "p") ?? "");
+                    if (vp.IsRoot || fs.Stat(vp) == null) { Err(404, "not found"); return; }
+                    int days = (int)MiniJson.Num(b, 7, "days"), max = (int)MiniJson.Num(b, 0, "max");
+                    if (days < 0 || days > 365 || max < 0 || max > 1000) { Err(400, "bad request"); return; }
+                    int mine; lock (Hub.Config.Links) mine = Hub.Config.Links.Count(x => !x.Dead && string.Equals(x.User, s.User, StringComparison.OrdinalIgnoreCase));
+                    if (mine >= 200) { Err(400, "too many links"); return; }
+                    var tok = ShareLink.Create(s.User, vp.Virtual, days, max, out var link);
+                    Hub.Event("Web", s.User, Ip, "공유 링크 만듦 " + vp.Virtual);
+                    Json(MiniJson.O("ok", true, "token", tok, "url", "/s/" + tok, "link", link.Public())); return;
+                }
+                case "shares":
+                {
+                    List<object> mine; lock (Hub.Config.Links) mine = Hub.Config.Links.Where(x => string.Equals(x.User, s.User, StringComparison.OrdinalIgnoreCase)).Select(x => x.Public()).ToList();
+                    Json(MiniJson.O("ok", true, "links", mine)); return;
+                }
+                case "unshare":
+                {
+                    var b = ReadJson();
+                    if (ShareLink.Remove(MiniJson.Str(b, "id") ?? "", s.User)) Hub.Event("Web", s.User, Ip, "공유 링크 끊음");
+                    Ok(); return;
+                }
                 default: Err(404, "not found"); return;
             }
         }
 
-        void Download(HttpReq r, WebSession s, string p, bool inline)
+        /// <summary>공유 링크 (/s/토큰): 로그인 없이 파일 받기, 폴더는 ZIP. 모르는 토큰은 로그인 실패처럼 셈</summary>
+        void ShareGet(HttpReq r, string tok)
         {
-            var fs = s.Fs; var vp = fs.Resolve(p); var e = fs.Stat(vp);
+            void Gone() => Send(404, "text/plain; charset=utf-8", Encoding.UTF8.GetBytes("링크가 없거나 기한이 지났습니다.\nThis link does not exist or has expired."));
+            if (Hub.IsBanned(Ip)) { Err(429, "banned"); return; }
+            var l = ShareLink.Find(Dec(tok));
+            if (l == null) { Hub.Fail(Ip); Thread.Sleep(300); Gone(); return; }
+            bool expired = l.Expires.Length > 0 && DateTime.TryParse(l.Expires, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var ex) && DateTime.Now > ex;
+            bool used = l.Max > 0 && l.Count >= l.Max;
+            if (expired || (used && r["Range"] == null)) { Gone(); return; }   // 한 번만 받기: 끊긴 받기를 이어받는 것(Range)은 허용
+            var u = Hub.Config.Find(l.User);
+            if (u == null || !u.Active) { Gone(); return; }
+            string deny = Throttle.Deny(u.Name);
+            if (deny != null) { Err(503, deny); return; }
+            var fs = u.Fs();
+            VPath vp; VEntry e;
+            try { vp = fs.Resolve(l.Path); e = fs.Stat(vp); } catch (VfsException) { Gone(); return; }
+            if (e == null) { Gone(); return; }
+            var hs = Hub.Open("Web", _ep, () => { try { _sock.Close(); } catch { } }); hs.User = u.Name;
+            try
+            {
+                if (e.IsDir) Zip(fs, u.Name, hs, new List<string> { vp.Virtual }, l);
+                else Download(r, fs, u.Name, hs, vp.Virtual, false, l);
+            }
+            finally { Hub.Close(hs); }
+        }
+        static void Counted(ShareLink l)
+        {
+            if (l == null) return;
+            lock (Hub.Config.Links) l.Count++;
+            ThreadPool.QueueUserWorkItem(_ => { try { Hub.Config.Save(); } catch { } });
+        }
+
+        void Download(HttpReq r, Vfs fs, string user, Hub.Session hs, string p, bool inline, ShareLink link = null)
+        {
+            var vp = fs.Resolve(p); var e = fs.Stat(vp);
             if (e == null || e.IsDir) { Err(404, "not found"); return; }
             using (var f = fs.OpenRead(vp))
             {
@@ -403,25 +462,25 @@ namespace NowNet
                 if (inline && DavConn.Mime(e.Name).StartsWith("text/html")) h["Content-Type"] = "text/plain; charset=utf-8";   // 받은 HTML 을 이 사이트에서 실행하지 않게
                 if (code == 206) h["Content-Range"] = "bytes " + start + "-" + end + "/" + len;
                 Head(code, h, end - start + 1);
-                if (start == 0 && code == 200) Hub.Event("Web", s.User, Ip, "받음 " + vp.Virtual);
-                s.Hs.Doing = "↓ " + vp.Virtual;
+                if (start == 0 && code == 200) { Hub.Event("Web", user, Ip, (link != null ? "공유 링크로 받음 " : "받음 ") + vp.Virtual); Counted(link); }
+                hs.Doing = "↓ " + vp.Virtual;
                 f.Position = start;
                 var b = new byte[256 * 1024]; long left = end - start + 1;
-                while (left > 0) { int n = f.Read(b, 0, (int)Math.Min(b.Length, left)); if (n <= 0) break; _s.Write(b, 0, n); left -= n; s.Hs.Down += n; }
+                while (left > 0) { int n = f.Read(b, 0, (int)Math.Min(b.Length, left)); if (n <= 0) break; _s.Write(b, 0, n); left -= n; hs.Down += n; }
             }
         }
 
         /// <summary>여러 파일 · 폴더를 ZIP 하나로 (크기를 미리 몰라 연결을 닫으며 끝냄)</summary>
-        void Zip(WebSession s, List<string> paths)
+        void Zip(Vfs fs, string user, Hub.Session hs, List<string> paths, ShareLink link = null)
         {
-            var fs = s.Fs;
             var items = paths.Select(p => fs.Resolve(p)).Where(v => fs.Stat(v) != null).ToList();
             if (items.Count == 0) { Err(404, "not found"); return; }
-            string name = (items.Count == 1 ? items[0].Name : s.Hs.User + "-files") + ".zip";
+            string name = (items.Count == 1 ? items[0].Name : user + "-files") + ".zip";
             Head(200, new Dictionary<string, string> { ["Content-Type"] = "application/zip", ["Connection"] = "close", ["Content-Disposition"] = "attachment; filename*=UTF-8''" + Uri.EscapeDataString(name) }, -1);
             _close = true;
-            Hub.Event("Web", s.User, Ip, "ZIP 받음 " + string.Join(", ", items.Select(v => v.Virtual).Take(5)) + (items.Count > 5 ? " …" : ""));
-            using (var cs = new CountStream(_s, n => s.Hs.Down += n))
+            Counted(link);
+            Hub.Event("Web", user, Ip, (link != null ? "공유 링크로 ZIP 받음 " : "ZIP 받음 ") + string.Join(", ", items.Select(v => v.Virtual).Take(5)) + (items.Count > 5 ? " …" : ""));
+            using (var cs = new CountStream(_s, n => hs.Down += n))
             using (var z = new ZipArchive(cs, ZipArchiveMode.Create, true, Encoding.UTF8))
             {
                 void Add(VPath v, string rel)
@@ -470,6 +529,14 @@ namespace NowNet
                     c.PasvMin = P("pasvMin", c.PasvMin); c.PasvMax = P("pasvMax", c.PasvMax);
                     var nm = MiniJson.Str(b, "serverName"); if (!string.IsNullOrWhiteSpace(nm)) c.ServerName = nm.Trim();
                     if (MiniJson.Get(b, "limits") is object lo) c.Limits = Limits.FromJson(lo);
+                    c.Recycle = B("recycle", c.Recycle);
+                    foreach (var k in new[] { "allowIps", "denyIps" })
+                    {
+                        if (!(MiniJson.Get(b, k) is string v)) continue;
+                        var bad = IpList.Invalid(v);
+                        if (bad.Count > 0) { Err(400, "잘못된 주소: " + string.Join(", ", bad)); return; }
+                        if (k == "allowIps") c.AllowIps = IpList.Normalize(v); else c.DenyIps = IpList.Normalize(v);
+                    }
                     c.Save();
                     Hub.Event("Web", "admin", Ip, "웹 관리: 설정 바꿈");
                     Ok();
@@ -507,6 +574,7 @@ namespace NowNet
                     u.Enabled = MiniJson.Bool(b, true, "enabled");
                     u.Mounts = mounts;
                     u.MaxKBs = (int)MiniJson.Num(b, -1, "maxKBs"); u.MaxConn = (int)MiniJson.Num(b, -1, "maxConn");
+                    if (MiniJson.Get(b, "expires") is string exp) { exp = exp.Trim(); if (exp.Length > 0 && User.ParseDay(exp) == null) { Err(400, "날짜는 yyyy-MM-dd 로"); return; } u.Expires = exp; }
                     c.Save();
                     if (!isNew) KickUser(u.Name);
                     Hub.Event("Web", "admin", Ip, "웹 관리: 사용자 " + (isNew ? "추가 " : "바꿈 ") + u.Name);
@@ -518,6 +586,12 @@ namespace NowNet
                     if (u == null) { Err(404, "not found"); return; }
                     c.Users.Remove(u); c.Save(); KickUser(u.Name);
                     Hub.Event("Web", "admin", Ip, "웹 관리: 사용자 지움 " + u.Name);
+                    Ok(); return;
+                }
+                case "unshare":
+                {
+                    var b = ReadJson();
+                    if (ShareLink.Remove(MiniJson.Str(b, "id") ?? "")) Hub.Event("Web", "admin", Ip, "웹 관리: 공유 링크 끊음");
                     Ok(); return;
                 }
                 case "kick":
@@ -568,7 +642,7 @@ namespace NowNet
             var c = Hub.Config;
             var servers = Servers.All.Select(l => (object)MiniJson.O("name", l.Name, "port", (double)l.Port, "running", l.Running, "error", l.Error)).ToList();
             var users = c.Users.Select(u => (object)MiniJson.O("name", u.Name, "enabled", u.Enabled, "lastLogin", u.LastLogin, "keys", (double)u.Keys.Count,
-                "maxKBs", (double)u.MaxKBs, "maxConn", (double)u.MaxConn, "linked", u.LinkHash.Length > 0,
+                "maxKBs", (double)u.MaxKBs, "maxConn", (double)u.MaxConn, "linked", u.LinkHash.Length > 0, "expires", u.Expires, "expired", u.Expired,
                 "mounts", u.Mounts.Select(m => (object)MiniJson.O("name", m.Name, "path", m.Path, "write", m.Write)).ToList())).ToList();
             var sess = Hub.Sessions.Values.OrderBy(x => x.Id).Select(x => (object)MiniJson.O("id", (double)x.Id, "proto", x.Proto, "user", x.User, "remote", x.Remote,
                 "since", Ms(x.Since.ToUniversalTime()), "up", (double)x.Up, "down", (double)x.Down, "doing", x.Doing)).ToList();
@@ -581,10 +655,13 @@ namespace NowNet
                 "config", MiniJson.O("sftp", c.Sftp, "ftp", c.Ftp, "dav", c.Dav, "now", c.Now, "web", c.Web,
                     "sftpPort", (double)c.SftpPort, "ftpPort", (double)c.FtpPort, "davPort", (double)c.DavPort, "nowPort", (double)c.NowPort, "webPort", (double)c.WebPort,
                     "pasvMin", (double)c.PasvMin, "pasvMax", (double)c.PasvMax, "lanOnly", c.LanOnly, "ftpTlsRequired", c.FtpTlsRequired, "davTls", c.DavTls, "webTls", c.WebTls,
-                    "discovery", c.Discovery, "serverName", c.ServerName),
+                    "discovery", c.Discovery, "serverName", c.ServerName, "recycle", c.Recycle, "allowIps", c.AllowIps, "denyIps", c.DenyIps),
+                "links", LinksJson(),
                 "limits", c.Limits.ToJson(),
                 "users", users, "sessions", sess, "events", ev);
         }
+
+        static List<object> LinksJson() { lock (Hub.Config.Links) return Hub.Config.Links.Select(l => l.Public()).ToList(); }
 
         static byte[] _page;
         static byte[] Page()

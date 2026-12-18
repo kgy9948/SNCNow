@@ -55,6 +55,7 @@ namespace NowNet
                     try { var b = Encoding.ASCII.GetBytes("421 Connection refused.\r\n"); s.Send(b); s.Close(); } catch { }
                     continue;
                 }
+                Labs.Tune(s);
                 var c = new FtpConn(s);
                 lock (_conns) _conns.Add(c);
                 new Thread(() => { try { c.Run(); } finally { lock (_conns) _conns.Remove(c); } }) { IsBackground = true, Name = "ftp-conn" }.Start();
@@ -353,6 +354,7 @@ namespace NowNet
             else throw new InvalidOperationException("no data connection");
             ds.NoDelay = false;
             ds.SendBufferSize = ds.ReceiveBufferSize = 1 << 20;
+            Labs.Tune(ds);
             Stream s = new NetworkStream(ds, true);
             if (_protP)
             {

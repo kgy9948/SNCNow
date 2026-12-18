@@ -240,9 +240,9 @@ namespace ServerNow
 
             void Fill()
             {
-                list.SetRows(Hub.Config.Users.Select(u => new TRow(u, u.Name, I18n.T(u.Enabled ? "켜짐" : "꺼짐"),
+                list.SetRows(Hub.Config.Users.Select(u => new TRow(u, u.Name, I18n.T(!u.Enabled ? "꺼짐" : u.Expired ? "기한 지남" : "켜짐"),
                     u.Mounts.Count == 0 ? I18n.T("(폴더 없음)") : string.Join("   ", u.Mounts.Select(m => m.Path + (m.Write ? "" : " " + I18n.T("(읽기 전용)")))), u.LastLogin)
-                { Fore = u.Enabled ? (Color?)null : t.SubText }));
+                { Fore = u.Active ? (Color?)null : t.SubText }));
                 bool any = Hub.Config.Users.Count > 0;
                 foreach (var b in new[] { edit, pw, en, del }) b.Enabled = any;
             }
@@ -290,7 +290,7 @@ namespace ServerNow
             bool isNew = u == null;
             var mounts = isNew ? new List<Mount>() : u.Mounts.Select(m => m.Clone()).ToList();
             TInput name = null, pw1 = null, pw2 = null, keys = null; TList ml = null;
-            TCheck own = null; TNumber ukb = null, ucn = null;
+            TCheck own = null; TNumber ukb = null, ucn = null; TInput exp = null;
             int r = Dialogs.Custom(this, isNew ? I18n.T("사용자 추가") : I18n.F("{0} 편집", u.Name), null, new[] { isNew ? "만들기" : "저장", "취소" }, b =>
             {
                 Control Lab(string s) => new Label { Text = I18n.T(s), AutoSize = true, ForeColor = t.Text, BackColor = Color.Transparent, Margin = new Padding(0, T.Dpi(8), 0, T.Dpi(2)) };
@@ -351,6 +351,11 @@ namespace ServerNow
                                new Label { Text = I18n.T("0 = 제한 없음"), AutoSize = true, ForeColor = t.SubText, BackColor = Color.Transparent, Margin = new Padding(T.Dpi(10), T.Dpi(8), 0, 0) });
                 lr.Enabled = own.Checked; own.CheckedChanged += (s, e) => lr.Enabled = own.Checked;
                 b.Body.Controls.Add(own); b.Body.Controls.Add(lr);
+                exp = new TInput(160); exp.Box.Text = u?.Expires ?? "";
+                var today = new TButton("+30일", BtnKind.Ghost, ""); today.Click += (s, e) => exp.Box.Text = DateTime.Now.AddDays(30).ToString("yyyy-MM-dd");
+                var never = new TButton("없음", BtnKind.Ghost, ""); never.Click += (s, e) => exp.Box.Text = "";
+                b.Body.Controls.Add(Lab("사용 기한 (yyyy-MM-dd · 그날까지 로그인 가능, 비우면 기한 없음)"));
+                b.Body.Controls.Add(L.Row(exp, today, never));
                 Fill();
                 b.Shown += (s, e) => (isNew ? name.Box : pw1.Box).Focus();
                 b.CanClose = res =>
@@ -366,6 +371,7 @@ namespace ServerNow
                     if (pw1.Box.Text.Length > 0 && pw1.Box.Text.Length < 4) { Dialogs.Error(b, "비밀번호는 4자 이상이어야 합니다."); return false; }
                     if (pw1.Box.Text != pw2.Box.Text) { Dialogs.Error(b, "비밀번호가 서로 다릅니다."); return false; }
                     if (mounts.Count == 0) { Dialogs.Error(b, "보이는 폴더를 하나 이상 추가하세요."); return false; }
+                    if (exp.Box.Text.Trim().Length > 0 && User.ParseDay(exp.Box.Text) == null) { Dialogs.Error(b, "사용 기한은 2027-01-31 처럼 적으세요."); return false; }
                     var bad = KeyLines(keys.Box.Text).FirstOrDefault(k => User.KeyBlob(k) == null);
                     if (bad != null) { Dialogs.Error(b, I18n.F("공개 키 형식이 아닙니다: {0}", bad.Length > 40 ? bad.Substring(0, 40) + "…" : bad)); return false; }
                     return true;
@@ -376,6 +382,7 @@ namespace ServerNow
             if (pw1.Box.Text.Length > 0) u.SetPassword(pw1.Box.Text);
             u.Mounts = mounts;
             u.Keys = KeyLines(keys.Box.Text).ToList();
+            u.Expires = exp.Box.Text.Trim();
             if (own.Checked) { u.MaxKBs = (int)Math.Round(ukb.Value * 1024); u.MaxConn = (int)ucn.Value; } else { u.MaxKBs = -1; u.MaxConn = -1; }
             Hub.Config.Save();
             if (!isNew) Kick(u.Name);  // 권한이 바뀌었을 수 있으니 다시 접속하게
@@ -681,6 +688,25 @@ namespace ServerNow
             var dtls = new TCheck("WebDAV 를 HTTPS 로 (자체 서명 인증서)") { Checked = c.DavTls };
             dtls.CheckedChanged += (s, e) => { c.DavTls = dtls.Checked; c.Save(); Servers.Apply(); };
             Full(sc, lan); Full(sc, ftls); Full(sc, dtls);
+            var rec = new TCheck("지운 파일을 Windows 휴지통으로 (SFTP · FTP · WebDAV · ClientNow · 웹)") { Checked = c.Recycle };
+            rec.CheckedChanged += (s, e) => { if (_demo) return; c.Recycle = rec.Checked; c.Save(); };
+            Full(sc, rec);
+            Full(sc, Sub("휴지통이 없는 드라이브(네트워크 드라이브 · 일부 USB)에서는 바로 지워집니다."));
+            var allow = new TInput(520); allow.Box.Text = c.AllowIps;
+            var deny = new TInput(520); deny.Box.Text = c.DenyIps;
+            Row(sc, "허용 주소", allow); Row(sc, "차단 주소", deny);
+            Full(sc, Sub("주소 또는 범위(CIDR)를 쉼표로 적습니다: 192.168.0.20, 10.0.0.0/8, fd00::/8. 허용을 적으면 그 주소에서만 접속합니다 (이 PC 자신은 늘 허용, 같은 네트워크 제한도 함께 적용). 차단 주소는 언제나 막습니다."));
+            var ipApply = new TButton("주소 목록 적용", BtnKind.Normal, "");
+            ipApply.Click += (s, e) =>
+            {
+                if (_demo) return;
+                var bad = IpList.Invalid(allow.Box.Text).Concat(IpList.Invalid(deny.Box.Text)).ToList();
+                if (bad.Count > 0) { Dialogs.Error(this, I18n.T("주소 형식이 아닙니다") + ": " + string.Join(", ", bad)); return; }
+                c.AllowIps = IpList.Normalize(allow.Box.Text); c.DenyIps = IpList.Normalize(deny.Box.Text); c.Save();
+                allow.Box.Text = c.AllowIps; deny.Box.Text = c.DenyIps;
+                Banner(I18n.T("주소 목록을 적용했습니다. 새 연결부터 따릅니다."), ("닫기", () => Banner(null), false));
+            };
+            Full(sc, ipApply);
             Full(sc, Sub("로그인을 10분 안에 8번 틀린 주소는 15분 동안 막습니다. 인터넷에 열려면 '같은 네트워크에서만' 을 끄고 공유기에서 포트를 열어야 합니다 — SFTP 또는 ClientNow 만 여는 것을 권합니다 (FTP · HTTP WebDAV 는 암호화되지 않음)."));
             string sshFp = "…", tlsFp = "…";
             var fpl = L.Text("", true, 760);
@@ -713,6 +739,7 @@ namespace ServerNow
             f.Controls.Add(rc);
             BuildLimits(f, c);
             BuildWeb(f, c);
+            BuildLinks(f, c);
 
             // ── NowLink: 이 PC 의 ClientNow 를 비밀번호 없이 (토큰은 이 PC(127.0.0.1)에서만 통함) ──
             var lk = new TCard("ClientNow 연결 (NowLink)", "이 PC 의 ClientNow 가 비밀번호 없이 이 서버에 들어오게 합니다. 토큰은 이 PC 안에서만 통하고, 다시 만들면 옛것은 바로 무효가 됩니다.");
@@ -766,6 +793,63 @@ namespace ServerNow
             var bar = cli != null ? L.Row(mk, save, un) : L.Row(mk, un);
             Full(lk, bar);
             f.Controls.Add(lk);
+            BuildLabs(f);
+        }
+
+        /// <summary>웹 공유 링크 목록 · 끊기 (링크 주소 자체는 만들 때 한 번만 보임)</summary>
+        void BuildLinks(FlowLayoutPanel f, ServerConfig c)
+        {
+            var card = new TCard("공유 링크 (웹)", "웹에서 사용자가 파일을 고르고 '링크'를 누르면, 로그인 없이 그 파일(폴더는 ZIP)을 받는 주소가 생깁니다. 주소는 만들 때 한 번만 보입니다.");
+            List<ShareLink> links; lock (c.Links) links = c.Links.OrderByDescending(x => x.Created).ToList();
+            if (links.Count == 0) Full(card, Sub(c.Web ? "아직 없습니다." : "아직 없습니다. 웹 (브라우저) 을 켜야 쓸 수 있습니다."));
+            foreach (var l in links.Take(30))
+            {
+                string st = l.Dead ? I18n.T("끝남") : l.Expires.Length > 0 ? I18n.F("{0} 까지", l.Expires.Length >= 16 ? l.Expires.Substring(0, 16) : l.Expires) : I18n.T("기한 없음");
+                if (l.Max > 0) st += " · " + I18n.F("{0}/{1}번 받음", l.Count, l.Max); else st += " · " + I18n.F("{0}번 받음", l.Count);
+                var x = new TButton("끊기", BtnKind.Ghost, ""); var id = l.Id;
+                x.Click += (s, e) => { if (_demo) return; ShareLink.Remove(id); BeginInvoke((Action)RefreshPage); };
+                var lb = L.Text(l.User + "  " + l.Path + "   ·  " + st, !l.Dead ? false : true, 700);
+                Full(card, L.Row(lb, x));
+            }
+            if (links.Count > 0)
+            {
+                var clean = new TButton("끝난 링크 지우기", BtnKind.Normal, "");
+                var all = new TButton("모두 끊기", BtnKind.Danger, "");
+                clean.Click += (s, e) => { if (_demo) return; lock (c.Links) c.Links.RemoveAll(x => x.Dead); c.Save(); BeginInvoke((Action)RefreshPage); };
+                all.Click += (s, e) =>
+                {
+                    if (_demo || !Dialogs.Confirm(this, "공유 링크를 모두 끊을까요? 받은 사람들은 더 이상 받을 수 없습니다.", "모두 끊기", "취소", true)) return;
+                    lock (c.Links) c.Links.Clear(); c.Save(); BeginInvoke((Action)RefreshPage);
+                };
+                Full(card, L.Row(clean, all));
+            }
+            f.Controls.Add(card);
+        }
+
+        /// <summary>실험실 (Labs): 기본 꺼짐, 켤 때 위험한 것은 한 번 더 확인</summary>
+        void BuildLabs(FlowLayoutPanel f)
+        {
+            var card = new TCard("실험실", "아직 다듬는 중인 기능입니다.");
+            var warn = L.Text("⚠ " + I18n.T("실험 기능은 불안정하거나 예고 없이 바뀌거나 빠질 수 있습니다. 문제가 생기면 끄세요."), false, 760);
+            warn.ForeColor = T.Cur.Danger;
+            Full(card, warn);
+            foreach (var it in Labs.All)
+            {
+                var item = it;
+                var ck = new TCheck("🧪 " + I18n.T(item.Name)) { Checked = Labs.On(item.Key) };
+                bool busy = false;
+                ck.CheckedChanged += (s, e) =>
+                {
+                    if (busy || _demo) return;
+                    if (ck.Checked && item.Confirm != null && !Dialogs.Confirm(this, item.Confirm, "켜기", "취소", true)) { busy = true; ck.Checked = false; busy = false; return; }
+                    Labs.Set(item.Key, ck.Checked);
+                };
+                Full(card, ck);
+                var d = Sub(item.Desc); d.Margin = new Padding(T.Dpi(26), 0, 0, T.Dpi(6));
+                Full(card, d);
+            }
+            Full(card, Sub("CLI: servernow lab list · servernow lab on|off <이름>"));
+            f.Controls.Add(card);
         }
 
         // ═══════════ 스크린샷용 ═══════════
