@@ -1,5 +1,15 @@
 # 변경 내역
 
+## 1.4.1 (2026-12-18) — ClientNow — 업데이트 확인 · Update check
+- 업데이트 확인이 사이트의 releases.json 을 먼저 읽어 GitHub 요청 한도(403)에 덜 걸립니다 (3시간 이내 정보는 그대로 쓰고, 아니면 GitHub 에 물어봄).
+---
+- Update checks read the site's releases.json first, so they hit GitHub's rate limit (403) less often (data under 3 hours old is used as is, otherwise GitHub is asked).
+
+## 1.4.1 (2026-12-18) — ServerNow — 업데이트 확인 · Update check
+- 업데이트 확인이 사이트의 releases.json 을 먼저 읽어 GitHub 요청 한도(403)에 덜 걸립니다 (3시간 이내 정보는 그대로 쓰고, 아니면 GitHub 에 물어봄).
+---
+- Update checks read the site's releases.json first, so they hit GitHub's rate limit (403) less often (data under 3 hours old is used as is, otherwise GitHub is asked).
+
 ## 1.4.0 — 2026-12-18
 실험실 2차 — 시스템 설정을 건드려 이득을 보는 실험 기능 (모두 기본 꺼짐, ⚠ 표시는 켤 때 무엇을 바꾸는지 · 문제 · 되돌리는 법을 보여 주는 경고 창, 바꾸기 전 값을 백업해 끄면 정확히 복원, '실험실 › 모두 되돌리기' 버튼)
 - ServerNow: 🧪 **접속 중에는 잠자기 막기** — 기기가 접속해 있는 동안 PC 가 절전에 들지 않음 (Windows 설정은 바꾸지 않음, 끊기거나 끝내면 풀림)
