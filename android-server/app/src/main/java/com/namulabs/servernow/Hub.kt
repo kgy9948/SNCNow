@@ -193,6 +193,8 @@ class LogEntry(val time: Long, val kind: String, val text: String)
 
 object Hub {
     @Volatile var cfg = Config()
+    /** 실험실 '접속 알림' 이 쓰는 고리 (사용자, 주소, 프로토콜) — 없으면 아무 일 없음 */
+    @Volatile var onLogin: ((String, String, String) -> Unit)? = null
     @Volatile var vfs: Vfs? = null
     @Volatile var appVersion = "1.0.0"
     @Volatile var deviceName = "Android"
@@ -259,9 +261,11 @@ object Hub {
 
     fun ok(a: Access, ip: String, proto: String): Access {
         guard.ok(ip)
-        if (once("login|$ip|$proto|${a.user}", 30 * 60_000L))
+        if (once("login|$ip|$proto|${a.user}", 30 * 60_000L)) {
             log("login", t("$ip 로그인 ($proto · ${if (a.guest) "손님 · 읽기 전용" else a.user + if (a.write) " · 읽기 · 쓰기" else " · 읽기 전용"})",
                 "$ip signed in ($proto · ${if (a.guest) "guest · read-only" else a.user + if (a.write) " · read-write" else " · read-only"})"))
+            runCatching { onLogin?.invoke(a.user, ip, proto) }
+        }
         return a
     }
 

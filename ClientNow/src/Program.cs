@@ -25,11 +25,53 @@ namespace ClientNow
             Transport.Log = Kit.Log;
             if (Updater.HandleApplyUpdate(args)) return 0;
             if (args.Length >= 2 && args[0] == "--shot") { DevShot.Run(args, () => { MainForm.Demo(); return new MainForm(); }); return 0; }
+            if (args.Length > 0 && args[0] == "--unregister") { Unregister(); return 0; }
             if (args.Length > 0 && (args[0] == "--help" || args[0] == "-h" || args[0] == "/?")) return CliMain(new[] { "help" });
             if (args.Length > 0 && !args[0].StartsWith("--")) return CliMain(args);
             Sites.Load();
             Kit.RunGui(() => new MainForm(args));
             return 0;
+        }
+
+        /// <summary>제거할 때 (설치 프로그램의 cleanup.exec): 실험실이 바꾼 시스템 값을 원래대로 (필요하면 관리자 권한으로 다시 실행해 기다림)</summary>
+        static void Unregister()
+        {
+            if (!NowLabs.SysBackup.Any) return;
+            if (!Kit.IsAdmin) { Kit.RelaunchElevated("--unregister", true); return; }
+            foreach (var e in Labs.RevertAll(false)) Kit.Log("제거: 실험실 되돌리기 실패 — " + e);
+        }
+
+        static int LabCmd(List<string> a)
+        {
+            string sub = a.Count > 0 ? a[0].ToLowerInvariant() : "list"; if (a.Count > 0) a.RemoveAt(0);
+            string OnOff(bool v) => I18n.T(v ? "켜짐" : "꺼짐");
+            if (sub == "list" || sub == "ls")
+            {
+                if (Cli.Json) { Cli.JsonOut(Labs.All.Select(x => (object)MiniJson.O("name", x.Key, "on", Labs.On(x.Key), "system", x.Sys, "title", I18n.T(x.Name))).ToList()); return 0; }
+                Cli.Out(I18n.T("실험 기능은 불안정하거나 예고 없이 바뀌거나 빠질 수 있습니다. 문제가 생기면 끄세요."));
+                Cli.Table(new[] { I18n.T("이름"), I18n.T("상태"), I18n.T("내용") }, Labs.All.Select(x => (IList<string>)new[] { x.Key, OnOff(Labs.On(x.Key)), I18n.T(x.Name) }));
+                return 0;
+            }
+            if ((sub == "on" || sub == "off") && a.Count > 0)
+            {
+                var it = Labs.Find(a[0]);
+                if (it == null) { Cli.Err(I18n.F("없는 이름: {0}", a[0])); return 1; }
+                if (it.Sys && !Cli.NeedAdmin()) { Kit.Log("실험실: 관리자 권한 없음 — " + it.Key); return 1; }
+                if (sub == "on" && it.Warn != null) { Cli.Out(I18n.T(it.Warn)); if (!Cli.Confirm("이해했고 켭니다")) return 1; }
+                var err = Labs.Turn(it, sub == "on");
+                if (err != null) { Cli.Err(I18n.T(err)); Kit.Log("실험실 " + it.Key + " " + sub + " 실패: " + err); return 1; }
+                Cli.Out(it.Key + " = " + OnOff(sub == "on"));
+                return 0;
+            }
+            if (sub == "revert-all" || sub == "reset")
+            {
+                if (NowLabs.SysBackup.Any && !Cli.NeedAdmin()) return 1;
+                var errs = Labs.RevertAll(false);
+                foreach (var e in errs) Cli.Err(e);
+                if (errs.Count == 0) Cli.Out(I18n.T("실험실을 모두 되돌렸습니다."));
+                return errs.Count == 0 ? 0 : 1;
+            }
+            Cli.Err("lab list | lab on|off <name> | lab revert-all"); return 2;
         }
 
         // ═══════════ CLI ═══════════
@@ -53,6 +95,7 @@ namespace ClientNow
                     case "sites": case "site": return SiteCmd(a);
                     case "discover": case "find": return DiscoverCmd();
                     case "trust": return TrustCmd(a);
+                    case "lab": case "labs": return LabCmd(a);
                     case "version": Cli.Out("ClientNow " + Kit.Version); return 0;
                     case "help": Help(); return 0;
                     default: Cli.Err(I18n.F("알 수 없는 명령: {0}", cmd)); Help(); return 2;
@@ -75,6 +118,7 @@ namespace ClientNow
             Cli.Out("  sites import <nowlink.json> | sites has-local   " + I18n.T("NowLink (ServerNow nowlink pair --json)"));
             Cli.Out("  discover                                 " + I18n.T("같은 네트워크의 ServerNow 찾기"));
             Cli.Out("  trust list | trust del <key>             " + I18n.T("기억한 서버 키 · 인증서"));
+            Cli.Out("  lab list | lab on|off <name> | lab revert-all   " + I18n.T("실험실 (불안정할 수 있음)"));
             Cli.Out("  version | help");
             Cli.Out("");
             Cli.Out("  target = sftp://user@host[:port][/path] | ftp:// | ftpes:// | ftps:// | dav:// | davs:// | now://host | \\\\host\\share | " + I18n.T("사이트 이름"));

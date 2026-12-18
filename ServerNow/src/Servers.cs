@@ -42,6 +42,7 @@ namespace NowNet
                     }
                 }
                 Discovery.Apply();
+                Labs.AwakeKick();
             }
             Changed?.Invoke();
         }

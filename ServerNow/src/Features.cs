@@ -149,10 +149,16 @@ namespace NowNet
 
     /// <summary>
     /// 실험실 (Labs): 기본 꺼짐, 설정 키 lab.&lt;이름&gt; (Kit 설정). 꺼져 있으면 아무 영향 없음.
+    /// Apply/Revert 가 있는 것은 '시스템 튜닝' — Windows 설정을 바꾸므로 켤 때 경고(Warn)를 보여 주고, 원래 값을 백업해 끄면 그대로 복원.
     /// </summary>
     public static class Labs
     {
-        public sealed class Item { public string Key, Name, Desc, Confirm; }
+        public sealed class Item
+        {
+            public string Key, Name, Desc, Confirm, Warn;
+            public Func<string> Apply, Revert;   // null 이면 성공, 아니면 오류 문구
+            public bool Sys => Apply != null;
+        }
         public static readonly Item[] All =
         {
             new Item { Key = "decoy", Name = "미끼 사용자 이름", Desc = "root · admin · test 처럼 흔한 이름(실제 사용자가 아닌 것)으로 로그인을 시도한 주소를 바로 1시간 막습니다. 이 PC 자신은 막지 않습니다.",
@@ -160,9 +166,158 @@ namespace NowNet
             new Item { Key = "bigbuf", Name = "큰 네트워크 버퍼", Desc = "SFTP · FTP · WebDAV · 웹 연결의 TCP 버퍼를 4 MB 로 키워 빠르거나 먼 회선에서 속도를 올려 봅니다. 새 연결부터, 메모리를 더 씁니다." },
             new Item { Key = "hash", Name = "올린 파일 SHA-256 기록", Desc = "파일을 다 올리면 뒤에서 SHA-256 을 계산해 활동 기록에 남깁니다 (큰 파일은 디스크를 한동안 씀)." },
             new Item { Key = "hidehidden", Name = "숨김 파일 감추기", Desc = "숨김 속성이거나 . 으로 시작하는 파일 · 폴더를 모든 프로토콜의 목록에서 뺍니다 (이름을 알면 여전히 열 수 있음)." },
+            new Item { Key = "awake", Name = "접속 중에는 잠자기 막기", Desc = "기기가 접속해 있는 동안 이 PC 가 절전(잠자기)으로 들어가지 않게 합니다. 모두 끊기면 바로 풀리고, ServerNow 를 끝내도 풀립니다 (Windows 설정은 바꾸지 않음)." },
+            new Item { Key = "notify", Name = "접속 알림", Desc = "누가 로그인하면 알림 영역에 풍선 알림을 띄웁니다 (같은 사용자 · 주소는 10분에 한 번)." },
+            new Item { Key = "netpower", Name = "네트워크 절전 끄기 (시스템)", Desc = "연결된 랜 · Wi-Fi 어댑터의 '전원을 절약하기 위해 컴퓨터가 이 장치를 끌 수 있음' 과 전원 계획의 Wi-Fi 절전 모드를 꺼서, 오래 켜 둔 서버의 연결 끊김 · 느린 첫 응답을 줄입니다.",
+                Apply = NetPowerApply, Revert = NetPowerRevert,
+                Warn = "Windows 시스템 설정을 바꿉니다.\n\n바꾸는 것:\n• 지금 연결된 실제 네트워크 어댑터의 '전원을 절약하기 위해 컴퓨터가 이 장치를 끌 수 있음' (WMI root\\wmi MSPower_DeviceEnable.Enable) → 끔\n• 현재 전원 계획의 '무선 어댑터 설정 › 절전 모드' (powercfg 19cbb8fa… / 12bbebe6…) 전원 연결 · 배터리 → 최대 성능(0)\n\n생길 수 있는 문제:\n• 노트북은 배터리가 조금 더 빨리 닳고 발열이 늘 수 있음\n• 적용하는 순간 네트워크가 몇 초 끊길 수 있음 (드라이버에 따라)\n\n되돌리기: 이 항목을 끄거나 '실험실 › 모두 되돌리기' 를 누르면 바꾸기 전 값(어댑터마다 · 전원 계획 AC/DC)으로 정확히 돌아갑니다. ServerNow 를 제거할 때도 자동으로 되돌립니다." },
+            new Item { Key = "throttle", Name = "멀티미디어 네트워크 제한 풀기 (시스템)", Desc = "음악 · 영상을 재생하는 동안 Windows 가 다른 네트워크 처리량을 줄이는 제한(NetworkThrottlingIndex)을 풀어, 재생 중에도 파일 전송 속도가 떨어지지 않게 합니다. 다시 시작한 뒤부터 적용.",
+                Apply = ThrottleApply, Revert = ThrottleRevert,
+                Warn = "Windows 레지스트리를 바꿉니다.\n\n바꾸는 것:\n• HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile 의 NetworkThrottlingIndex (DWORD) → 0xFFFFFFFF (제한 없음, Windows 기본은 10)\n\n생길 수 있는 문제:\n• 큰 전송을 하는 동안 음악 · 영상 · 통화가 드물게 끊길 수 있음\n• PC 를 다시 시작해야 효과가 남 (되돌릴 때도 다시 시작 후 원래대로)\n\n되돌리기: 이 항목을 끄거나 '실험실 › 모두 되돌리기' 를 누르면 원래 값(없던 값이면 지움)으로 정확히 돌아갑니다. ServerNow 를 제거할 때도 자동으로 되돌립니다." },
         };
-        public static bool On(string key) => Kit.GetBool("lab." + key, false);
+        public static bool On(string key)
+        {
+            var it = All.FirstOrDefault(x => x.Key == key);
+            if (it != null && it.Sys) return NowLabs.SysBackup.Has(key);
+            return Kit.GetBool("lab." + key, false);
+        }
         public static void Set(string key, bool on) => Kit.Set("lab." + key, on);
+
+        /// <summary>켜기 · 끄기 (시스템 튜닝이면 적용 · 복원까지). null 이면 성공</summary>
+        public static string Turn(Item it, bool on)
+        {
+            if (it.Sys)
+            {
+                if (!Kit.IsAdmin) return "관리자 권한이 필요합니다.";
+                string err = on ? it.Apply() : it.Revert();
+                if (err != null) return err;
+            }
+            Set(it.Key, on);
+            if (it.Key == "awake") AwakeKick();
+            return null;
+        }
+
+        /// <summary>실험실 › 모두 되돌리기: 모든 실험 기능을 끄고 바꾼 시스템 값을 원래대로. 실패한 항목의 오류 목록</summary>
+        public static List<string> RevertAll()
+        {
+            var errs = new List<string>();
+            foreach (var it in All)
+            {
+                if (!On(it.Key) && !Kit.GetBool("lab." + it.Key, false)) continue;
+                var e = it.Sys && !NowLabs.SysBackup.Has(it.Key) ? null : Turn(it, false);
+                if (e != null) errs.Add(I18n.T(it.Name) + ": " + I18n.T(e)); else Set(it.Key, false);
+            }
+            return errs;
+        }
+
+        // ── 시스템: 네트워크 절전 끄기 ──
+        const string WifiSub = "19cbb8fa-5279-450e-9fac-8a3d5fedd0c1", WifiSet = "12bbebe6-58d6-4636-95bb-3217ef867c1a";
+        static readonly System.Text.RegularExpressions.Regex Guid_ = new System.Text.RegularExpressions.Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
+        internal static string ActiveScheme() => Kit.Run("powercfg.exe", "/getactivescheme", out var o, 15000) == 0 && Guid_.Match(o ?? "") is var m && m.Success ? m.Value.ToLowerInvariant() : null;
+        /// <summary>전원 계획의 Wi-Fi 절전 모드 (AC, DC). 없으면 (-1, -1)</summary>
+        internal static (int ac, int dc) WifiIdx(string scheme)
+        {
+            if (scheme == null || Kit.Run("powercfg.exe", "/query " + scheme + " " + WifiSub + " " + WifiSet, out var o, 15000) != 0) return (-1, -1);
+            var ms = System.Text.RegularExpressions.Regex.Matches(o ?? "", "0x([0-9a-fA-F]{8})");
+            if (ms.Count < 2) return (-1, -1);
+            return (Convert.ToInt32(ms[ms.Count - 2].Groups[1].Value, 16), Convert.ToInt32(ms[ms.Count - 1].Groups[1].Value, 16));
+        }
+        static bool SetWifiIdx(string scheme, int ac, int dc)
+        {
+            bool ok = Kit.Run("powercfg.exe", "/setacvalueindex " + scheme + " " + WifiSub + " " + WifiSet + " " + ac, out _, 15000) == 0;
+            ok &= Kit.Run("powercfg.exe", "/setdcvalueindex " + scheme + " " + WifiSub + " " + WifiSet + " " + dc, out _, 15000) == 0;
+            if (ActiveScheme() == scheme) Kit.Run("powercfg.exe", "/setactive " + scheme, out _, 15000);
+            return ok;
+        }
+        /// <summary>지금 연결된 실제 어댑터 중 '컴퓨터가 끌 수 있음' 이 켜진 것의 WMI InstanceName</summary>
+        internal static List<string> NicsAllowingOff()
+        {
+            const string ps = "$w = @(Get-CimInstance -Namespace root/wmi -ClassName MSPower_DeviceEnable -ErrorAction SilentlyContinue); " +
+                "Get-NetAdapter -Physical | Where-Object Status -eq 'Up' | ForEach-Object { $id = [string]$_.PnPDeviceID; " +
+                "$w | Where-Object { $_.InstanceName -and $_.InstanceName.StartsWith($id + '_', [StringComparison]::OrdinalIgnoreCase) -and $_.Enable } | ForEach-Object { 'NIC' + [char]9 + $_.InstanceName } }";
+            var r = new List<string>();
+            if (NowLabs.Ps.Run(ps, out var o) == 0)
+                foreach (var line in (o ?? "").Split('\n')) { var f = line.Trim().Split('\t'); if (f.Length == 2 && f[0] == "NIC") r.Add(f[1]); }
+            return r;
+        }
+        static bool SetNic(string inst, bool enable) =>
+            NowLabs.Ps.Run("Get-CimInstance -Namespace root/wmi -ClassName MSPower_DeviceEnable -ErrorAction Stop | Where-Object InstanceName -eq " + NowLabs.Ps.Q(inst) +
+                " | Set-CimInstance -Property @{ Enable = $" + (enable ? "true" : "false") + " } -ErrorAction Stop", out _) == 0;
+
+        static string NetPowerApply()
+        {
+            if (NowLabs.SysBackup.Has("netpower")) return null;
+            var nics = NicsAllowingOff();
+            string scheme = ActiveScheme();
+            var (ac, dc) = WifiIdx(scheme);
+            // 먼저 원래 값을 저장 (바꾼 어댑터는 원래 '켜짐', 전원 계획은 그 계획의 AC/DC 값)
+            NowLabs.SysBackup.Put("netpower", MiniJson.O("nics", nics.Cast<object>().ToList(), "scheme", scheme ?? "", "ac", (double)ac, "dc", (double)dc));
+            bool ok = true;
+            foreach (var n in nics) ok &= SetNic(n, false);
+            if (scheme != null && ac >= 0) ok &= SetWifiIdx(scheme, 0, 0);
+            if (!ok) { NetPowerRevert(); return "일부 설정을 바꾸지 못해 원래대로 돌려 놓았습니다 (드라이버가 지원하지 않을 수 있음)."; }
+            Kit.Log("실험실: 네트워크 절전 끄기 적용 — 어댑터 " + nics.Count + "개, 전원 계획 " + (scheme ?? "-") + " Wi-Fi AC " + ac + " DC " + dc + " → 0");
+            return null;
+        }
+        static string NetPowerRevert()
+        {
+            if (!(NowLabs.SysBackup.Get("netpower") is Dictionary<string, object> b)) return null;
+            bool ok = true;
+            foreach (var n in MiniJson.Arr(b.TryGetValue("nics", out var l) ? l : null) ?? new List<object>()) ok &= SetNic(Convert.ToString(n), true);
+            string scheme = MiniJson.Str(b, "scheme"); int ac = (int)MiniJson.Num(b, -1, "ac"), dc = (int)MiniJson.Num(b, -1, "dc");
+            if (!string.IsNullOrEmpty(scheme) && ac >= 0 && dc >= 0) ok &= SetWifiIdx(scheme, ac, dc);
+            if (!ok) return "원래 값으로 되돌리지 못한 설정이 있습니다. 백업은 남겨 두었으니 다시 시도하세요.";
+            NowLabs.SysBackup.Put("netpower", null);
+            Kit.Log("실험실: 네트워크 절전 끄기 되돌림");
+            return null;
+        }
+
+        // ── 시스템: 멀티미디어 네트워크 제한 ──
+        public const string ThrPath = @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile", ThrName = "NetworkThrottlingIndex";
+        static string ThrottleApply()
+        {
+            using (var r = NowLabs.RegTweak.Hklm64) return NowLabs.RegTweak.Apply("throttle", r, ThrPath, ThrName, unchecked((int)0xFFFFFFFF), Microsoft.Win32.RegistryValueKind.DWord);
+        }
+        static string ThrottleRevert()
+        {
+            using (var r = NowLabs.RegTweak.Hklm64) return NowLabs.RegTweak.RevertReg("throttle", r, ThrPath, ThrName);
+        }
+
+        // ── 접속 중 잠자기 막기 (한 스레드가 5초마다 확인 — SetThreadExecutionState 는 부른 스레드에 붙음) ──
+        static Thread _awake;
+        static readonly AutoResetEvent AwakeEv = new AutoResetEvent(false);
+        public static void AwakeKick()
+        {
+            lock (AwakeEv)
+            {
+                if (_awake == null && On("awake")) { _awake = new Thread(AwakeLoop) { IsBackground = true, Name = "lab.awake" }; _awake.Start(); }
+            }
+            AwakeEv.Set();
+        }
+        static void AwakeLoop()
+        {
+            while (true)
+            {
+                bool want = On("awake") && Hub.Sessions.Values.Any(s => !s.Aux);
+                if (want != NowLabs.Awake.Held) Hub.Event("", "", "", want ? "잠자기 막음 (실험실: 접속 중)" : "잠자기 막기 풀림");
+                NowLabs.Awake.Hold(want);
+                AwakeEv.WaitOne(5000);
+            }
+        }
+
+        // ── 접속 알림: 같은 사용자 · 주소는 10분에 한 번 ──
+        static readonly Dictionary<string, DateTime> Seen = new Dictionary<string, DateTime>();
+        /// <summary>알릴 로그인이면 true</summary>
+        public static bool ShouldNotify(Hub.Ev e)
+        {
+            if (!On("notify") || e?.Text == null || !e.Text.StartsWith("로그인") || e.Text.Contains("실패") || e.User.Length == 0) return false;
+            string k = e.User + "|" + e.Remote;
+            lock (Seen)
+            {
+                if (Seen.TryGetValue(k, out var t) && DateTime.Now - t < TimeSpan.FromMinutes(10)) return false;
+                Seen[k] = DateTime.Now; return true;
+            }
+        }
 
         // ── 미끼 이름 ──
         static readonly HashSet<string> Decoys = new HashSet<string>(StringComparer.OrdinalIgnoreCase)

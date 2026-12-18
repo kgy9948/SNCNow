@@ -19,6 +19,7 @@ import androidx.core.app.ServiceCompat
 class TransferService : Service() {
     private val h = Handler(Looper.getMainLooper())
     private var started = false
+    private var before: Set<Job> = emptySet()   // 이번에 시작하기 전에 이미 끝난 것 (완료 알림 셈에서 뺌)
     private val tick = object : Runnable {
         override fun run() {
             if (Transfers.activeCount == 0) { finish(); return }
@@ -44,7 +45,8 @@ class TransferService : Service() {
         val type = if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0
         try { ServiceCompat.startForeground(this, ID, build(), type) } catch (_: Exception) { stopSelf(); return START_NOT_STICKY }
         running = true
-        if (!started) { started = true; h.post(tick) }
+        Labs.hold(this)
+        if (!started) { started = true; before = Transfers.jobs.filter { it.state != JState.QUEUED && it.state != JState.RUNNING }.toHashSet(); h.post(tick) }
         return START_NOT_STICKY
     }
 
@@ -53,11 +55,14 @@ class TransferService : Service() {
 
     private fun finish() {
         h.removeCallbacks(tick); started = false; running = false
+        Labs.release()
+        val js = Transfers.jobs.toList().filter { it !in before }
+        Labs.notifyDone(this, js.count { it.state == JState.DONE }, js.count { it.state == JState.FAILED })
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
-    override fun onDestroy() { h.removeCallbacks(tick); running = false; super.onDestroy() }
+    override fun onDestroy() { h.removeCallbacks(tick); running = false; Labs.release(); super.onDestroy() }
 
     private fun build(): Notification {
         val jobs = Transfers.jobs.toList()

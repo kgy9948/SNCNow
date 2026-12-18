@@ -576,3 +576,27 @@ CLI: servernow lab list · servernow lab on|off <이름>	CLI: servernow lab list
 기한	Expires
 받은 횟수	Downloads
 실행 중인 ServerNow 는 다시 시작하면 따릅니다	a running ServerNow picks this up after a restart
+접속 중에는 잠자기 막기	Keep the PC awake while clients are connected
+기기가 접속해 있는 동안 이 PC 가 절전(잠자기)으로 들어가지 않게 합니다. 모두 끊기면 바로 풀리고, ServerNow 를 끝내도 풀립니다 (Windows 설정은 바꾸지 않음).	Stops this PC from going to sleep while a device is connected. Released as soon as everyone disconnects or ServerNow exits (no Windows settings are changed).
+접속 알림	Sign-in notifications
+누가 로그인하면 알림 영역에 풍선 알림을 띄웁니다 (같은 사용자 · 주소는 10분에 한 번).	Shows a balloon notification in the notification area when someone signs in (once per user and address every 10 minutes).
+네트워크 절전 끄기 (시스템)	Turn off network power saving (system)
+연결된 랜 · Wi-Fi 어댑터의 '전원을 절약하기 위해 컴퓨터가 이 장치를 끌 수 있음' 과 전원 계획의 Wi-Fi 절전 모드를 꺼서, 오래 켜 둔 서버의 연결 끊김 · 느린 첫 응답을 줄입니다.	Turns off 'Allow the computer to turn off this device to save power' on the connected Ethernet/Wi-Fi adapters and the Wi-Fi power saving mode of the power plan, so a long-running server drops fewer connections and answers the first request faster.
+Windows 시스템 설정을 바꿉니다.\n\n바꾸는 것:\n• 지금 연결된 실제 네트워크 어댑터의 '전원을 절약하기 위해 컴퓨터가 이 장치를 끌 수 있음' (WMI root\\wmi MSPower_DeviceEnable.Enable) → 끔\n• 현재 전원 계획의 '무선 어댑터 설정 › 절전 모드' (powercfg 19cbb8fa… / 12bbebe6…) 전원 연결 · 배터리 → 최대 성능(0)\n\n생길 수 있는 문제:\n• 노트북은 배터리가 조금 더 빨리 닳고 발열이 늘 수 있음\n• 적용하는 순간 네트워크가 몇 초 끊길 수 있음 (드라이버에 따라)\n\n되돌리기: 이 항목을 끄거나 '실험실 › 모두 되돌리기' 를 누르면 바꾸기 전 값(어댑터마다 · 전원 계획 AC/DC)으로 정확히 돌아갑니다. ServerNow 를 제거할 때도 자동으로 되돌립니다.	This changes Windows system settings.\n\nWhat changes:\n• 'Allow the computer to turn off this device to save power' on the physical network adapters that are connected now (WMI root\\wmi MSPower_DeviceEnable.Enable) → off\n• 'Wireless Adapter Settings › Power Saving Mode' of the current power plan (powercfg 19cbb8fa… / 12bbebe6…), plugged in and on battery → Maximum Performance (0)\n\nPossible problems:\n• Laptops may use a little more battery and run warmer\n• The network may drop for a few seconds while it is applied (depends on the driver)\n\nUndo: turn this item off or press 'Labs › Revert all' to restore the exact previous values (per adapter, power plan AC/DC). They are also restored automatically when ServerNow is uninstalled.
+멀티미디어 네트워크 제한 풀기 (시스템)	Lift the multimedia network throttle (system)
+음악 · 영상을 재생하는 동안 Windows 가 다른 네트워크 처리량을 줄이는 제한(NetworkThrottlingIndex)을 풀어, 재생 중에도 파일 전송 속도가 떨어지지 않게 합니다. 다시 시작한 뒤부터 적용.	Lifts the limit (NetworkThrottlingIndex) Windows puts on other network traffic while music or video is playing, so file transfers don't slow down during playback. Takes effect after a restart.
+Windows 레지스트리를 바꿉니다.\n\n바꾸는 것:\n• HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile 의 NetworkThrottlingIndex (DWORD) → 0xFFFFFFFF (제한 없음, Windows 기본은 10)\n\n생길 수 있는 문제:\n• 큰 전송을 하는 동안 음악 · 영상 · 통화가 드물게 끊길 수 있음\n• PC 를 다시 시작해야 효과가 남 (되돌릴 때도 다시 시작 후 원래대로)\n\n되돌리기: 이 항목을 끄거나 '실험실 › 모두 되돌리기' 를 누르면 원래 값(없던 값이면 지움)으로 정확히 돌아갑니다. ServerNow 를 제거할 때도 자동으로 되돌립니다.	This changes the Windows registry.\n\nWhat changes:\n• NetworkThrottlingIndex (DWORD) under HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile → 0xFFFFFFFF (no limit; the Windows default is 10)\n\nPossible problems:\n• Music, video or calls may occasionally stutter during large transfers\n• Only takes effect after restarting the PC (and returns to the original after a restart when reverted)\n\nUndo: turn this item off or press 'Labs › Revert all' to restore the exact original value (deleted if it didn't exist). It is also restored automatically when ServerNow is uninstalled.
+일부 설정을 바꾸지 못해 원래대로 돌려 놓았습니다 (드라이버가 지원하지 않을 수 있음).	Some settings couldn't be changed, so everything was put back (the driver may not support it).
+원래 값으로 되돌리지 못한 설정이 있습니다. 백업은 남겨 두었으니 다시 시도하세요.	Some settings couldn't be restored. The backup is kept, so please try again.
+{0} 님이 접속했습니다 — {1} ({2})	{0} signed in — {1} ({2})
+이해했고 켭니다	I understand, turn it on
+시스템 설정을 바꿉니다	This changes system settings
+바꿨습니다. 끄면 원래 값으로 돌아갑니다.	Changed. Turning it off restores the original values.
+원래 값으로 되돌렸습니다.	Restored the original values.
+모두 되돌리기	Revert all
+모든 실험 기능을 끄고, 실험실이 바꾼 Windows 설정을 바꾸기 전 값으로 되돌릴까요?	Turn off every lab feature and restore the Windows settings Labs changed to their previous values?
+실험실을 모두 되돌렸습니다.	Labs have been fully reverted.
+모든 실험 기능을 끄고 바꾼 시스템 값을 원래대로 (제거할 때도 자동)	Turns off every lab feature and restores changed system values (also done automatically on uninstall)
+CLI: servernow lab list · servernow lab on|off <이름> · servernow lab revert-all	CLI: servernow lab list · servernow lab on|off <name> · servernow lab revert-all
+잠자기 막음 (실험실: 접속 중)	Sleep blocked (Labs: clients connected)
+잠자기 막기 풀림	Sleep block released

@@ -32,7 +32,7 @@ namespace ServerNow
             _tick.Tick += (s, e) => { if (Visible) _onTick?.Invoke(); };
             _tick.Start();
             Action ch = () => { if (!IsDisposed && IsHandleCreated) BeginInvoke(new Action(() => { if (Page == "home") _onTick?.Invoke(); })); };
-            Action<Hub.Ev> lg = e => { if (!IsDisposed && IsHandleCreated) BeginInvoke(new Action(() => { if (Page == "activity") RefreshPage(); })); };
+            Action<Hub.Ev> lg = e => { if (!IsDisposed && IsHandleCreated) BeginInvoke(new Action(() => { if (Page == "activity") RefreshPage(); if (!_demo && Labs.ShouldNotify(e)) NotifyLogin(e); })); };
             Servers.Changed += ch; Hub.Logged += lg;
             FormClosed += (s, e) => { Servers.Changed -= ch; Hub.Logged -= lg; _tick.Dispose(); };
             SetupTray();
@@ -81,6 +81,18 @@ namespace ServerNow
                 Kit.Set("tray.told", true);
                 _tray.ShowBalloonTip(4000, "ServerNow", I18n.T("알림 영역에서 서버를 계속 실행합니다. 끝내려면 아이콘을 오른쪽 클릭하세요."), ToolTipIcon.Info);
             }
+        }
+        /// <summary>실험실 '접속 알림': 창이 열려 있어도 잠깐 알림 영역 아이콘을 띄워 풍선 알림</summary>
+        static void NotifyLogin(Hub.Ev e)
+        {
+            if (_tray == null) return;
+            bool was = _tray.Visible;
+            if (!was) _tray.Visible = true;
+            _tray.ShowBalloonTip(5000, "ServerNow", I18n.F("{0} 님이 접속했습니다 — {1} ({2})", e.User, e.Remote, e.Proto), ToolTipIcon.Info);
+            if (was) return;
+            var t = new System.Windows.Forms.Timer { Interval = 8000 };
+            t.Tick += (s, a) => { t.Dispose(); if (Application.OpenForms.OfType<MainForm>().Any(f => f.Visible)) _tray.Visible = false; };
+            t.Start();
         }
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
@@ -826,7 +838,7 @@ namespace ServerNow
             f.Controls.Add(card);
         }
 
-        /// <summary>실험실 (Labs): 기본 꺼짐, 켤 때 위험한 것은 한 번 더 확인</summary>
+        /// <summary>실험실 (Labs): 기본 꺼짐, 켤 때 위험한 것은 한 번 더 확인. '(시스템)' 항목은 경고를 읽고 '이해했고 켭니다' 를 눌러야 켜짐</summary>
         void BuildLabs(FlowLayoutPanel f)
         {
             var card = new TCard("실험실", "아직 다듬는 중인 기능입니다.");
@@ -836,19 +848,38 @@ namespace ServerNow
             foreach (var it in Labs.All)
             {
                 var item = it;
-                var ck = new TCheck("🧪 " + I18n.T(item.Name)) { Checked = Labs.On(item.Key) };
+                var ck = new TCheck("🧪 " + (item.Sys ? "⚠ " : "") + I18n.T(item.Name)) { Checked = !_demo && Labs.On(item.Key) };
                 bool busy = false;
-                ck.CheckedChanged += (s, e) =>
+                void Back(bool v) { busy = true; ck.Checked = v; busy = false; }
+                ck.CheckedChanged += async (s, e) =>
                 {
                     if (busy || _demo) return;
-                    if (ck.Checked && item.Confirm != null && !Dialogs.Confirm(this, item.Confirm, "켜기", "취소", true)) { busy = true; ck.Checked = false; busy = false; return; }
-                    Labs.Set(item.Key, ck.Checked);
+                    bool want = ck.Checked;
+                    if (want && item.Warn != null && !Dialogs.Confirm(this, item.Warn, "이해했고 켭니다", "취소", true, I18n.T("시스템 설정을 바꿉니다"))) { Back(false); return; }
+                    if (want && item.Confirm != null && !Dialogs.Confirm(this, item.Confirm, "켜기", "취소", true)) { Back(false); return; }
+                    string err = null;
+                    ck.Enabled = false;
+                    try { await Task.Run(() => err = Labs.Turn(item, want)); } finally { ck.Enabled = true; }
+                    if (err != null) { Back(Labs.On(item.Key)); Dialogs.Error(this, I18n.T(err)); return; }
+                    if (item.Sys) Banner(want ? I18n.T("바꿨습니다. 끄면 원래 값으로 돌아갑니다.") : I18n.T("원래 값으로 되돌렸습니다."), ("닫기", () => Banner(null), false));
                 };
                 Full(card, ck);
                 var d = Sub(item.Desc); d.Margin = new Padding(T.Dpi(26), 0, 0, T.Dpi(6));
                 Full(card, d);
             }
-            Full(card, Sub("CLI: servernow lab list · servernow lab on|off <이름>"));
+            var all = new TButton("모두 되돌리기", BtnKind.Danger, "");
+            all.Click += async (s, e) =>
+            {
+                if (_demo || !Dialogs.Confirm(this, "모든 실험 기능을 끄고, 실험실이 바꾼 Windows 설정을 바꾸기 전 값으로 되돌릴까요?", "모두 되돌리기", "취소", true)) return;
+                List<string> errs = null;
+                all.Enabled = false;
+                try { await Task.Run(() => errs = Labs.RevertAll()); } finally { all.Enabled = true; }
+                if (errs.Count > 0) Dialogs.Error(this, string.Join("\n", errs));
+                else Banner(I18n.T("실험실을 모두 되돌렸습니다."), ("닫기", () => Banner(null), false));
+                RefreshPage();
+            };
+            Full(card, L.Row(all, Sub("모든 실험 기능을 끄고 바꾼 시스템 값을 원래대로 (제거할 때도 자동)")));
+            Full(card, Sub("CLI: servernow lab list · servernow lab on|off <이름> · servernow lab revert-all"));
             f.Controls.Add(card);
         }
 

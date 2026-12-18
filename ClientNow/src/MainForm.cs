@@ -51,6 +51,11 @@ namespace ClientNow
             _tick.Tick += (s, e) => { if (Visible) _onTick?.Invoke(); };
             _tick.Start();
             FormClosed += (s, e) => _tick.Dispose();
+            // 실험실: 전송 중 잠자기 막기 · 끝나면 알림 (꺼져 있으면 아무것도 안 함)
+            var lab = new Timer { Interval = 1000 };
+            lab.Tick += (s, e) => { if (!_demo) Labs.Tick(this, _conns.Any(c => c.Tx.Busy)); };
+            lab.Start();
+            FormClosed += (s, e) => lab.Dispose();
             // 시작 인자: ClientNow.exe sftp://user@host 처럼 주소를 주면 바로 연결
             var url = args?.FirstOrDefault(a => a.Contains("://") || a.StartsWith("\\\\"));
             if (url != null && !_demo) Shown += (s, e) => { try { Connect(ClientNow.Site.Parse(url)); } catch (Exception ex) { Dialogs.Error(this, ex.Message); } };
@@ -928,6 +933,51 @@ namespace ClientNow
             Fill();
             Full(tc, fr); Full(tc, rm);
             f.Controls.Add(tc);
+            BuildLabs(f);
+        }
+
+        /// <summary>실험실 (Labs): 기본 꺼짐. '(시스템)' 항목은 경고를 읽고 '이해했고 켭니다' 를 눌러야 켜짐 (관리자 권한은 그때만 요청)</summary>
+        void BuildLabs(FlowLayoutPanel f)
+        {
+            var card = new TCard("실험실", "아직 다듬는 중인 기능입니다.");
+            var warn = L.Text("⚠ " + I18n.T("실험 기능은 불안정하거나 예고 없이 바뀌거나 빠질 수 있습니다. 문제가 생기면 끄세요."), false, 760);
+            warn.ForeColor = T.Cur.Danger;
+            Full(card, warn);
+            foreach (var it in Labs.All)
+            {
+                var item = it;
+                var ck = new TCheck("🧪 " + (item.Sys ? "⚠ " : "") + I18n.T(item.Name)) { Checked = !_demo && Labs.On(item.Key) };
+                bool busy = false;
+                void Back(bool v) { busy = true; ck.Checked = v; busy = false; }
+                ck.CheckedChanged += async (s, e) =>
+                {
+                    if (busy || _demo) return;
+                    bool want = ck.Checked;
+                    if (want && item.Warn != null && !Dialogs.Confirm(this, item.Warn, "이해했고 켭니다", "취소", true, I18n.T("시스템 설정을 바꿉니다"))) { Back(false); return; }
+                    string err = null;
+                    ck.Enabled = false;
+                    try { await Task.Run(() => err = Labs.TurnFromUi(item, want)); } finally { ck.Enabled = true; }
+                    if (err != null) { Back(Labs.On(item.Key)); Dialogs.Error(this, I18n.T(err)); return; }
+                    if (item.Sys) Banner(want ? I18n.T("바꿨습니다. 끄면 원래 값으로 돌아갑니다.") : I18n.T("원래 값으로 되돌렸습니다."), ("닫기", () => Banner(null), false));
+                };
+                Full(card, ck);
+                var d = Sub(item.Desc); d.Margin = new Padding(T.Dpi(26), 0, 0, T.Dpi(6));
+                Full(card, d);
+            }
+            var all = new TButton("모두 되돌리기", BtnKind.Danger, "");
+            all.Click += async (s, e) =>
+            {
+                if (_demo || !Dialogs.Confirm(this, "모든 실험 기능을 끄고, 실험실이 바꾼 Windows 설정을 바꾸기 전 값으로 되돌릴까요?", "모두 되돌리기", "취소", true)) return;
+                List<string> errs = null;
+                all.Enabled = false;
+                try { await Task.Run(() => errs = Labs.RevertAll(true)); } finally { all.Enabled = true; }
+                if (errs.Count > 0) Dialogs.Error(this, string.Join("\n", errs));
+                else Banner(I18n.T("실험실을 모두 되돌렸습니다."), ("닫기", () => Banner(null), false));
+                RefreshPage();
+            };
+            Full(card, L.Row(all, Sub("모든 실험 기능을 끄고 바꾼 시스템 값을 원래대로 (제거할 때도 자동)")));
+            Full(card, Sub("CLI: clientnow lab list · clientnow lab on|off <이름> · clientnow lab revert-all"));
+            f.Controls.Add(card);
         }
 
         // ═══════════ 화면 예시 (DevShot) ═══════════

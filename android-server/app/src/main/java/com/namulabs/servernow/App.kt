@@ -23,6 +23,7 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         Prefs.init(this)
+        Labs.init(this)
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(ServerService.CHANNEL, t("서버 실행 중", "Server running"), NotificationManager.IMPORTANCE_LOW).apply {
             description = t("ServerNow 가 켜져 있는 동안 주소를 보여 줍니다", "Shows the address while ServerNow is running")

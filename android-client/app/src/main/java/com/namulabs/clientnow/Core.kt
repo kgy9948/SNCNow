@@ -28,6 +28,7 @@ class App : Application() {
         super.onCreate()
         Store.init(this)
         Transfers.init(this)
+        Labs.init(this)
     }
 }
 

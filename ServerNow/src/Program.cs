@@ -48,7 +48,8 @@ namespace ServerNow
         {
             // 자동 실행 작업은 관리자 권한으로 만든 것이라 지우는 데도 관리자 권한이 필요 → 있으면 올려서 다시 (끝날 때까지 기다림)
             try { if (Sys.AutoMode == "uac") Sys.SetAutoMode("off", out _); } catch { }
-            if (!Kit.IsAdmin && (Sys.TaskExists || Sys.FirewallRuleExists())) { Kit.RelaunchElevated("--unregister", true); return; }
+            if (!Kit.IsAdmin && (Sys.TaskExists || Sys.FirewallRuleExists() || NowLabs.SysBackup.Any)) { Kit.RelaunchElevated("--unregister", true); return; }
+            try { if (NowLabs.SysBackup.Any) foreach (var e in Labs.RevertAll()) Kit.Log("제거: 실험실 되돌리기 실패 — " + e); } catch { }   // 실험실이 바꾼 시스템 값을 원래대로
             try { Sys.SetAutoStart(false, out _); } catch { }
             try { Sys.RemoveFirewall(); } catch { }
         }
@@ -105,7 +106,7 @@ namespace ServerNow
             Cli.Out("                                web|web-tls on|off, web-port <n>, admin-password <pw>, admin-off   " + I18n.T("웹 (탐색기 · 관리)"));
             Cli.Out("                                recycle on|off, allow-ips \"<list>\", deny-ips \"<list>\"   " + I18n.T("휴지통 · IP 허용 · 차단 (빈 값 \"\" = 없음)"));
             Cli.Out("  links [list] | links del <id> | links clear   " + I18n.T("웹 공유 링크"));
-            Cli.Out("  lab list | lab on|off <name>   " + I18n.T("실험실 (불안정할 수 있음)"));
+            Cli.Out("  lab list | lab on|off <name> | lab revert-all   " + I18n.T("실험실 (불안정할 수 있음)"));
             Cli.Out("  smb list | smb add <name> <path> [--user U] [--write] | smb del <name>   " + I18n.T("Windows 파일 공유 (관리자)"));
             Cli.Out("  autostart quiet|uac|off|status  " + I18n.T("로그온할 때 자동 실행: quiet = 조용히 (작업 스케줄러, 관리자), uac = UAC 창으로 확인"));
             Cli.Out("  nowlink pair [--user U] | unpair | status   " + I18n.T("이 PC 의 ClientNow 를 비밀번호 없이 연결"));
@@ -392,12 +393,23 @@ namespace ServerNow
             {
                 var it = Labs.All.FirstOrDefault(x => x.Key.Equals(a[0], StringComparison.OrdinalIgnoreCase));
                 if (it == null) { Cli.Err(I18n.F("없는 이름: {0}", a[0])); return 1; }
+                if (it.Sys && !Cli.NeedAdmin()) return 1;
+                if (sub == "on" && it.Warn != null) { Cli.Out(I18n.T(it.Warn)); if (!Cli.Confirm("이해했고 켭니다")) return 1; }
                 if (sub == "on" && it.Confirm != null && !Cli.Confirm(I18n.T(it.Confirm))) return 1;
-                Labs.Set(it.Key, sub == "on");
-                Cli.Out(it.Key + " = " + OnOff(sub == "on") + "  (" + I18n.T("실행 중인 ServerNow 는 다시 시작하면 따릅니다") + ")");
+                var err = Labs.Turn(it, sub == "on");
+                if (err != null) { Cli.Err(I18n.T(err)); return 1; }
+                Cli.Out(it.Key + " = " + OnOff(sub == "on") + (it.Sys ? "" : "  (" + I18n.T("실행 중인 ServerNow 는 다시 시작하면 따릅니다") + ")"));
                 return 0;
             }
-            Cli.Err("lab list | lab on|off <name>"); return 2;
+            if (sub == "revert-all" || sub == "reset")
+            {
+                if (NowLabs.SysBackup.Any && !Cli.NeedAdmin()) return 1;
+                var errs = Labs.RevertAll();
+                foreach (var e in errs) Cli.Err(e);
+                if (errs.Count == 0) Cli.Out(I18n.T("실험실을 모두 되돌렸습니다."));
+                return errs.Count == 0 ? 0 : 1;
+            }
+            Cli.Err("lab list | lab on|off <name> | lab revert-all"); return 2;
         }
 
         static int SmbCmd(List<string> a)
@@ -515,6 +527,28 @@ namespace ServerNow
             var sw = System.Diagnostics.Stopwatch.StartNew(); bool all = true;
             for (int i = 0; i < 20; i++) { var (ek, dk) = MlKem768.KeyGen(); var (k1, ct) = MlKem768.Encaps(ek); all &= Hex(MlKem768.Decaps(dk, ct)) == Hex(k1); if (i == 0) { ct[5] ^= 1; all &= Hex(MlKem768.Decaps(dk, ct)) != Hex(k1); } }
             Check("ML-KEM-768 x20 (" + sw.ElapsedMilliseconds / 20 + " ms)", all);
+            // 실험실 시스템 튜닝의 백업 · 복원 (임시 키 HKCU\Software\NowTest 에서만, 끝나면 지움)
+            const string tp = @"Software\NowTest\ServerNow";
+            try
+            {
+                var hk = Microsoft.Win32.Registry.CurrentUser;
+                object Val() { using (var k = hk.OpenSubKey(tp)) return k?.GetValue("V"); }
+                bool hadBackup = NowLabs.SysBackup.Has("selftest.reg");
+                Check("lab backup: apply on missing value", NowLabs.RegTweak.Apply("selftest.reg", hk, tp, "V", unchecked((int)0xFFFFFFFF), Microsoft.Win32.RegistryValueKind.DWord) == null && Val() is int v1 && v1 == -1 && NowLabs.SysBackup.Has("selftest.reg"));
+                Check("lab backup: revert deletes value", NowLabs.RegTweak.RevertReg("selftest.reg", hk, tp, "V") == null && Val() == null && !NowLabs.SysBackup.Has("selftest.reg"));
+                using (var k = hk.CreateSubKey(tp)) k.SetValue("V", 10, Microsoft.Win32.RegistryValueKind.DWord);
+                NowLabs.RegTweak.Apply("selftest.reg", hk, tp, "V", unchecked((int)0xFFFFFFFF), Microsoft.Win32.RegistryValueKind.DWord);
+                Check("lab backup: revert restores DWORD 10", NowLabs.RegTweak.RevertReg("selftest.reg", hk, tp, "V") == null && Val() is int v2 && v2 == 10);
+                using (var k = hk.CreateSubKey(tp)) k.SetValue("V", "%TEMP%\\x", Microsoft.Win32.RegistryValueKind.ExpandString);
+                NowLabs.RegTweak.Apply("selftest.reg", hk, tp, "V", 1, Microsoft.Win32.RegistryValueKind.DWord);
+                NowLabs.RegTweak.RevertReg("selftest.reg", hk, tp, "V");
+                using (var k = hk.OpenSubKey(tp)) Check("lab backup: revert restores kind + raw text", k.GetValueKind("V") == Microsoft.Win32.RegistryValueKind.ExpandString && (string)k.GetValue("V", null, Microsoft.Win32.RegistryValueOptions.DoNotExpandEnvironmentNames) == "%TEMP%\\x");
+                Check("lab backup: no leftover", hadBackup || !NowLabs.SysBackup.Has("selftest.reg"));
+            }
+            finally { try { Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(@"Software\NowTest", false); } catch { } }
+            // 읽기만 (시스템 값은 바꾸지 않음)
+            var sch = Labs.ActiveScheme(); var (wac, wdc) = Labs.WifiIdx(sch);
+            Cli.Out("INFO  power scheme " + (sch ?? "-") + " · Wi-Fi power saving AC " + wac + " DC " + wdc + " · adapters allowing power-off " + Labs.NicsAllowingOff().Count);
             return bad == 0 ? 0 : 1;
         }
 

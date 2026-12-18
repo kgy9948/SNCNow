@@ -1,5 +1,27 @@
 # 변경 내역
 
+## 1.4.0 — 2026-12-18
+실험실 2차 — 시스템 설정을 건드려 이득을 보는 실험 기능 (모두 기본 꺼짐, ⚠ 표시는 켤 때 무엇을 바꾸는지 · 문제 · 되돌리는 법을 보여 주는 경고 창, 바꾸기 전 값을 백업해 끄면 정확히 복원, '실험실 › 모두 되돌리기' 버튼)
+- ServerNow: 🧪 **접속 중에는 잠자기 막기** — 기기가 접속해 있는 동안 PC 가 절전에 들지 않음 (Windows 설정은 바꾸지 않음, 끊기거나 끝내면 풀림)
+- ServerNow: 🧪 **접속 알림** — 누가 로그인하면 알림 영역 풍선 알림 (같은 사용자 · 주소는 10분에 한 번)
+- ServerNow: 🧪 ⚠ **네트워크 절전 끄기** — 연결된 어댑터의 '컴퓨터가 이 장치를 끌 수 있음'(WMI MSPower_DeviceEnable) 끔 + 전원 계획 Wi-Fi 절전 모드를 최대 성능으로 (AC · DC)
+- ServerNow: 🧪 ⚠ **멀티미디어 네트워크 제한 풀기** — HKLM …\Multimedia\SystemProfile NetworkThrottlingIndex = 0xFFFFFFFF (다시 시작 후 적용)
+- ServerNow: 실험실 › **모두 되돌리기** (CLI `lab revert-all`), 제거할 때도 실험실이 바꾼 값을 자동으로 원래대로. `selftest` 에 백업 · 복원 시험 추가
+- ClientNow: **실험실** 새로 — 🧪 전송 중 잠자기 막기 · 🧪 전송이 끝나면 알림(작업 표시줄 깜빡임 · 소리) · 🧪 ⚠ SMB 대역폭 제한 끄기(EnableBandwidthThrottling, 관리자 권한은 그때만 요청), 모두 되돌리기 · CLI `lab` · 제거 때 복원
+- ServerNow for Android 1.1.0: **실험실** — 🧪 접속 알림 · 🧪 ⚠ 배터리 최적화 예외(시스템 창에서 허용, 끄면 되돌릴 화면을 엶) · 🧪 ⚠ 충전 중 화면 켜 두기(Settings.Global stay_on_while_plugged_in, WRITE_SECURE_SETTINGS 는 adb 로 주는 명령 안내 · 원래 값 복원), 모두 되돌리기
+- ClientNow for Android 1.1.0: **실험실** — 🧪 전송 중 Wi-Fi 고성능 유지(Wi-Fi · CPU 잠금) · 🧪 전송이 끝나면 알림 · 🧪 ⚠ 배터리 최적화 예외, 모두 되돌리기
+
+---
+Labs round 2 — experimental features that tweak system settings for a real benefit (all off by default; ⚠ items show a warning with what changes, possible problems and how to undo, back up the previous values and restore them exactly when turned off; new 'Labs › Revert all' button)
+- ServerNow: 🧪 **Keep the PC awake while clients are connected** (no Windows settings changed)
+- ServerNow: 🧪 **Sign-in notifications** — balloon notification when someone signs in
+- ServerNow: 🧪 ⚠ **Turn off network power saving** — 'Allow the computer to turn off this device' off on connected adapters + power plan Wi-Fi power saving to Maximum Performance (AC/DC)
+- ServerNow: 🧪 ⚠ **Lift the multimedia network throttle** — NetworkThrottlingIndex = 0xFFFFFFFF (after a restart)
+- ServerNow: Labs › **Revert all** (CLI `lab revert-all`); uninstalling also restores values Labs changed; backup/restore checks in `selftest`
+- ClientNow: new **Labs** — 🧪 keep the PC awake during transfers · 🧪 notify when transfers finish · 🧪 ⚠ turn off SMB bandwidth throttling (asks for admin rights only then), Revert all, CLI `lab`, restored on uninstall
+- ServerNow for Android 1.1.0: **Labs** — 🧪 sign-in alerts · 🧪 ⚠ battery optimization exemption · 🧪 ⚠ stay awake while charging (Settings.Global stay_on_while_plugged_in, adb command shown for WRITE_SECURE_SETTINGS, original value restored), Revert all
+- ClientNow for Android 1.1.0: **Labs** — 🧪 keep Wi-Fi at full speed during transfers · 🧪 notify when transfers finish · 🧪 ⚠ battery optimization exemption, Revert all
+
 ## 1.3.0 — 2026-12-18
 - ServerNow: **휴지통으로 지우기** (기본 켜짐) — SFTP · FTP · WebDAV · ClientNow · 웹에서 지운 파일 · 폴더가 Windows 휴지통으로 가서 되살릴 수 있음 (설정 › 보안, CLI `set recycle on|off`)
 - ServerNow: **IP 허용 · 차단 목록** — 주소나 범위(CIDR, 예: 10.0.0.0/8)로 접속을 허용하거나 막음. 허용 목록을 적으면 그 주소에서만, 이 PC 자신은 늘 허용 (설정 › 보안, 웹 관리, CLI `set allow-ips` · `set deny-ips`)
