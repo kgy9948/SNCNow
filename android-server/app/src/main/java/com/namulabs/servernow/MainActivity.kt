@@ -62,9 +62,9 @@ class Pal(val dark: Boolean, val window: Color, val surface: Color, val border: 
 private fun c(rgb: Long) = Color(0xFF000000 or rgb)
 private val Light = Pal(false, c(0xF5F6FA), c(0xFFFFFF), c(0xE3E5EC), c(0x15171C), c(0x6A6F7E), c(0x6F83B8), c(0x2EA043), c(0xD68C00), c(0xD64545))
 private val Dark = Pal(true, c(0x111215), c(0x1B1C21), c(0x2E3038), c(0xECECF1), c(0x9A9CAA), c(0x8C9DD0), c(0x46D17E), c(0xFFC14D), c(0xFF6B6B))
-private val LocalPal = staticCompositionLocalOf { Dark }
-private val Shape = RoundedCornerShape(16.dp)
-private val Btn = RoundedCornerShape(11.dp)
+internal val LocalPal = staticCompositionLocalOf { Dark }
+internal val Shape = RoundedCornerShape(16.dp)
+internal val Btn = RoundedCornerShape(11.dp)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -81,7 +81,7 @@ class MainActivity : ComponentActivity() {
             CompositionLocalProvider(LocalPal provides p) {
                 val scheme = if (dark) darkColorScheme(primary = p.accent, onPrimary = Color.White, background = p.window, surface = p.window, onSurface = p.text, outline = p.border, secondaryContainer = p.accent.copy(alpha = 0.22f))
                              else lightColorScheme(primary = p.accent, onPrimary = Color.White, background = p.window, surface = p.window, onSurface = p.text, outline = p.border, secondaryContainer = p.accent.copy(alpha = 0.18f))
-                MaterialTheme(colorScheme = scheme) { Surface(Modifier.fillMaxSize(), color = p.window) { Root() } }
+                MaterialTheme(colorScheme = scheme) { Surface(Modifier.fillMaxSize(), color = p.window) { if (Prefs.firstRun) FirstRunWizard() else Root() } }
             }
         }
     }
@@ -117,18 +117,18 @@ private fun Root() {
 }
 
 @Composable
-private fun Card(content: @Composable ColumnScope.() -> Unit) {
+internal fun Card(content: @Composable ColumnScope.() -> Unit) {
     val p = LocalPal.current
     Surface(Modifier.fillMaxWidth(), shape = Shape, color = p.surface, border = if (p.dark) null else BorderStroke(1.dp, p.border)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
     }
 }
 
-@Composable private fun Title(s: String) = Text(s, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = LocalPal.current.text)
-@Composable private fun Sub(s: String, color: Color? = null) = Text(s, fontSize = 13.sp, color = color ?: LocalPal.current.sub)
+@Composable internal fun Title(s: String) = Text(s, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = LocalPal.current.text)
+@Composable internal fun Sub(s: String, color: Color? = null) = Text(s, fontSize = 13.sp, color = color ?: LocalPal.current.sub)
 
 @Composable
-private fun Header(title: String, sub: String) {
+internal fun Header(title: String, sub: String) {
     val p = LocalPal.current
     Column {
         Text(title, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = p.text)
@@ -437,7 +437,7 @@ private object Environment2 {
 // ───────────────────────── 설정 ─────────────────────────
 
 @Composable
-private fun Toggle(title: String, sub: String?, value: Boolean, onChange: (Boolean) -> Unit) {
+internal fun Toggle(title: String, sub: String?, value: Boolean, onChange: (Boolean) -> Unit) {
     val p = LocalPal.current
     Row(Modifier.fillMaxWidth().clickable { onChange(!value) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
@@ -556,6 +556,8 @@ private fun SettingsScreen() {
                 }
                 if (!cfg.lanOnly) Sub(t("주의: 모든 네트워크에서 접속을 받습니다 (암호화 없음)", "Warning: accepting connections from any network (unencrypted)"), p.bad)
                 if (cfg.guest) Sub(t("손님 접속을 켜 두면 같은 네트워크에서만 받습니다", "With guest access on, only the local network is allowed"))
+                HorizontalDivider(color = p.border)
+                UpnpToggle(cfg.upnp) { v -> Prefs.update(ctx) { it.copy(upnp = v, lanOnly = if (v) false else it.lanOnly, guest = if (v) false else it.guest) } }
             }
         }
         item {
@@ -572,6 +574,13 @@ private fun SettingsScreen() {
                         FilterChip(cfg.theme == k, { Prefs.update(ctx) { it.copy(theme = k) } }, label = { Text(l) })
                     }
                 }
+                Sub(t("언어", "Language"))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("auto" to t("자동", "Auto"), "ko" to "한국어", "en" to "English").forEach { (k, l) ->
+                        FilterChip(Prefs.lang == k, { Prefs.saveLang(k) }, label = { Text(l) })
+                    }
+                }
+                OutlinedButton(onClick = { Prefs.firstRun = true }, shape = Btn) { Text(t("처음 설정 다시", "Run first-time setup again")) }
             }
         }
         item { LabsCard() }
@@ -591,7 +600,7 @@ private fun SettingsScreen() {
     }
 }
 
-private fun open(ctx: android.content.Context, url: String) {
+internal fun open(ctx: android.content.Context, url: String) {
     runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
 
@@ -599,7 +608,7 @@ private fun open(ctx: android.content.Context, url: String) {
 
 /** 실험실: 모두 기본 꺼짐. ⚠ 는 Android 시스템 설정을 바꾸는 것 — 경고를 읽고 '이해했고 켭니다' 를 눌러야 켜짐 */
 @Composable
-private fun LabsCard() {
+internal fun LabsCard() {
     val p = LocalPal.current
     val ctx = LocalContext.current
     @Suppress("UNUSED_VARIABLE") val tick = Labs.tick + Prefs.storageTick

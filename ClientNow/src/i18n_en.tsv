@@ -491,3 +491,34 @@ Windows 시스템 설정을 바꿉니다 (관리자 권한 필요).\n\n바꾸는
 실험실을 모두 되돌렸습니다.	Labs have been fully reverted.
 모든 실험 기능을 끄고 바꾼 시스템 값을 원래대로 (제거할 때도 자동)	Turns off every lab feature and restores changed system values (also done automatically on uninstall)
 CLI: clientnow lab list · clientnow lab on|off <이름> · clientnow lab revert-all	CLI: clientnow lab list · clientnow lab on|off <name> · clientnow lab revert-all
+# 처음 설정 마법사 · UPnP (1.5.0)
+처음 설정	First-time setup
+이전	Back
+다음	Next
+{0} / {1} 단계	Step {0} of {1}
+모양	Appearance
+테마와 언어를 고릅니다.	Choose the theme and language.
+기본은 '자동' — Windows 의 밝은 · 어두운 모드와 표시 언어를 따릅니다.	The default is 'Auto' — follows Windows' light/dark mode and display language.
+준비 끝	All set
+설정에서 언제든 바꿀 수 있습니다.	You can change all of this in Settings at any time.
+바꾼 것	What changed
+바꾼 것이 없습니다 — 지금까지의 설정 그대로 씁니다.	Nothing changed — your current settings stay as they are.
+건너뛴 단계	Skipped steps
+이 마법사는 설정 › '처음 설정 다시' 로 언제든 다시 열 수 있습니다.	You can reopen this wizard any time from Settings › 'Run first-time setup again'.
+처음 설정 다시…	Run first-time setup again…
+시작	Startup
+폴더 고르기…	Choose folder…
+아직 다듬는 중인 기능입니다. 모두 기본 꺼짐이고, 여기서 켜면 바로 적용됩니다.	Features still being polished. All are off by default; turning one on here applies it right away.
+설정 › 실험실 › '모두 되돌리기' 로 언제든 원래대로 돌릴 수 있습니다.	You can undo everything any time with Settings › Labs › 'Revert all'.
+테마 · 시작 화면 · 전송 · 네트워크에서 찾기 · 실험실을 한 단계씩 다시 정합니다	Set the theme, start screen, transfers, network discovery and Labs again, step by step
+ClientNow 를 열었을 때 보일 화면을 정합니다.	Choose what you see when ClientNow opens.
+내 PC 쪽 시작 폴더	Start folder on this PC
+두 창은 왼쪽에 내 PC, 오른쪽에 서버를 보여 주고 끌어다 놓아 주고받습니다.	Two panes show this PC on the left and the server on the right; drag and drop to transfer.
+파일을 주고받는 방식을 정합니다.	Choose how files are transferred.
+같은 네트워크에서 켜져 있는 ServerNow 를 찾아 사이트로 저장합니다 (선택).	Find ServerNow running on the same network and save it as a site (optional).
+UDP 7981 로 ServerNow (PC · Android) 를 찾습니다	Looks for ServerNow (PC · Android) over UDP 7981
+찾은 서버가 없습니다. 같은 공유기에 있는지, ServerNow 의 '네트워크에서 찾기' 가 켜져 있는지 확인하세요.	No servers found. Check that both are on the same router and that ServerNow allows discovery.
+이 PC 의 ServerNow (NowLink)	ServerNow on this PC (NowLink)
+연결됨 — 사이트에 NowLink 가 있습니다.	Linked — a NowLink site exists.
+이 PC 에 ServerNow 가 있습니다. ServerNow › 설정 › 'ClientNow 연결 (NowLink)' 에서 비밀번호 없이 연결할 수 있습니다.	ServerNow is on this PC. Link it without a password from ServerNow › Settings › 'Connect ClientNow (NowLink)'.
+이 PC 에 ServerNow 가 없습니다. 다른 PC 의 서버는 위에서 찾거나 '사이트' 에서 주소로 추가하세요.	ServerNow isn't on this PC. Find servers on other PCs above or add one by address under 'Sites'.

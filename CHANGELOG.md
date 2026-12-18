@@ -1,5 +1,27 @@
 # 변경 내역
 
+## 1.5.0 — 2026-12-18
+처음 설정 마법사 · UPnP
+- ServerNow · ClientNow (PC) · ServerNow · ClientNow for Android: **처음 설정 마법사** — 처음 켤 때 한 번 몇 단계로 꼭 필요한 것만 정합니다. 모든 단계 '건너뛰기' 가능, [다음] 을 눌러야 그 단계가 적용되어 아무것도 고르지 않으면 동작이 바뀌지 않음. 중간에 닫아도 다시 뜨지 않고, 설정 › **'처음 설정 다시'** 로 언제든 다시 엶 (PC 는 Enter 다음 · Esc 닫기 · Alt+← 이전)
+  - ServerNow: 모양(테마 · 언어) → 시작(로그온할 때 자동 실행 · 알림 영역) → 공유 폴더 · 사용자(첫 사용자 · 폴더 · 쓰기 권한 · 서버 이름) → 서버 · 포트(프로토콜 · 포트 · 같은 네트워크에서만 · 찾기) → 인터넷(UPnP) → 실험실 → 끝(바꾼 것 요약)
+  - ClientNow: 모양 → 시작(파일 화면 모양 · 내 PC 시작 폴더) → 전송(동시 전송 · 같은 이름일 때 · 숨김 파일) → 네트워크(ServerNow 찾기 → 사이트로 저장 · NowLink 안내) → 실험실 → 끝
+  - ServerNow for Android: 모양 → 시작(부팅 자동 시작) → 폴더 · 계정 → 서버 · 네트워크(UPnP 포함) → 실험실 → 끝 / ClientNow for Android: 모양 → 시작(받을 곳 · 알림 권한) → 전송 → 네트워크(ServerNow 찾기 → 사이트로 저장) → 실험실 → 끝
+  - 실험실 단계에서 시스템을 건드리는 항목은 원래의 경고 창을 그대로 거칩니다.
+- ServerNow: **UPnP 로 공유기 포트 열기** (기본 꺼짐, 켤 때 '이 PC 가 인터넷에 노출된다' 는 경고) — 켜 둔 SFTP · ClientNow (고르면 웹 · WebDAV) 포트를 공유기에 엽니다. FTP 는 열지 않음. 임대 1시간 · 20분마다 다시 등록, 끄거나 · 끝내거나 · 제거할 때 닫음 (연 것은 data\upnp.json 에 기록해 비정상 종료 뒤에도 정리). 켜면 '같은 네트워크에서만' 이 꺼짐 (설정 › 보안, CLI `upnp status|scan|on|off|ports`, `selftest` 에 가짜 공유기 시험)
+- ServerNow for Android: **UPnP** (기본 꺼짐 · 경고 · 비밀번호 필요) — 웹 · WebDAV 포트를 공유기에 엶 (암호화 없음 안내), 서버를 끄거나 항목을 끄면 닫고, 앱을 지우면 공유기가 1시간 안에 스스로 닫음. '공유기 확인' 은 포트를 열지 않고 지원 여부만 봄
+- Android: 화면 **언어** 고르기 (자동 · 한국어 · English), 버전을 PC 릴리스와 같은 1.5.0 으로
+
+---
+First-run wizard · UPnP
+- ServerNow · ClientNow (PC) and ServerNow · ClientNow for Android: **first-run setup wizard** — shown once on first launch to set the essentials in a few steps. Every step can be skipped; a step is applied only when you press Next, so choosing nothing changes nothing. Closing it midway counts as seen; reopen it any time from Settings › **'Run first-time setup again'** (PC: Enter next · Esc close · Alt+← back)
+  - ServerNow: Appearance (theme · language) → Startup (start at sign-in · notification area) → Shared folders · users (first user · folder · write access · server name) → Servers · ports (protocols · ports · local network only · discovery) → Internet (UPnP) → Labs → Summary
+  - ClientNow: Appearance → Startup (file view layout · start folder on this PC) → Transfers (parallel · on name clash · hidden files) → Network (find ServerNow → save as site · NowLink tip) → Labs → Summary
+  - ServerNow for Android: Appearance → Startup (start on boot) → Folder · account → Servers · network (incl. UPnP) → Labs → Summary / ClientNow for Android: Appearance → Startup (download folder · notification permission) → Transfers → Network (find ServerNow → save as site) → Labs → Summary
+  - Lab items that change system settings still go through their original warning dialogs.
+- ServerNow: **Open router ports with UPnP** (off by default; turning it on warns that the PC becomes reachable from the internet) — opens the running SFTP and ClientNow ports (optionally Web/WebDAV) on the router. FTP is never opened. 1-hour lease renewed every 20 minutes; closed when turned off, on exit and on uninstall (recorded in data\upnp.json so it can be cleaned up after a crash). Turning it on turns off 'Local network only' (Settings › Security, CLI `upnp status|scan|on|off|ports`, fake-router checks in `selftest`)
+- ServerNow for Android: **UPnP** (off by default, warning, password required) — opens the Web/WebDAV port on the router (unencrypted, as the warning says); closed when the server stops or the option is turned off, and the router drops it within 1 hour if the app is uninstalled. 'Check router' only checks UPnP support without opening anything
+- Android: choose the display **language** (Auto · 한국어 · English); app versions now match the PC release (1.5.0)
+
 ## 1.4.1 (2026-12-18) — ClientNow — 업데이트 확인 · Update check
 - 업데이트 확인이 사이트의 releases.json 을 먼저 읽어 GitHub 요청 한도(403)에 덜 걸립니다 (3시간 이내 정보는 그대로 쓰고, 아니면 GitHub 에 물어봄).
 ---

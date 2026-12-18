@@ -25,6 +25,7 @@ namespace ServerNow
             };
             Transport.Log = Kit.Log;
             if (Updater.HandleApplyUpdate(args)) return 0;
+            if (args.Length >= 2 && args[0] == "--shot-firstrun") { MainForm.Demo(); Setup.Demo = true; FirstRun.Shot(args[1], args.Contains("--en"), Setup.Steps); return 0; }
             if (args.Length >= 2 && args[0] == "--shot") { DevShot.Run(args, () => { MainForm.Demo(); return new MainForm(); }); return 0; }
             if (args.Length > 0 && args[0] == "--unregister") { Unregister(); return 0; }
             if (args.Length > 0 && (args[0] == "--help" || args[0] == "-h" || args[0] == "/?")) return CliMain(new[] { "help" });
@@ -33,6 +34,7 @@ namespace ServerNow
             // 로그온 자동 실행(알림 방식): UAC 를 취소하면 오류 창 없이 조용히 끝
             if (tray && !Kit.IsAdmin) { Kit.RelaunchElevated(string.Join(" ", args)); return 0; }
             if (Kit.ElevateIfNeeded(args)) return 0;
+            if (args.Contains("--first-run")) Kit.Set(FirstRun.DoneKey, false);   // 처음 설정 다시 (시험 · 지원용)
             if (!Kit.SingleInstance()) return 0;
             Hub.Config = ServerConfig.Load();
             try { Sys.EnsureFirewall(); } catch (Exception ex) { Kit.Log("방화벽 규칙 실패: " + ex.Message); }
@@ -52,6 +54,7 @@ namespace ServerNow
             try { if (NowLabs.SysBackup.Any) foreach (var e in Labs.RevertAll()) Kit.Log("제거: 실험실 되돌리기 실패 — " + e); } catch { }   // 실험실이 바꾼 시스템 값을 원래대로
             try { Sys.SetAutoStart(false, out _); } catch { }
             try { Sys.RemoveFirewall(); } catch { }
+            try { Upnp.RemoveAll(); } catch { }   // 공유기에 연 포트 닫기
         }
 
         // ═══════════ CLI ═══════════
@@ -77,6 +80,7 @@ namespace ServerNow
                     case "log": return LogCmd(a);
                     case "links": case "link-list": return LinksCmd(a);
                     case "lab": case "labs": return LabCmd(a);
+                    case "upnp": return UpnpCmd(a);
                     case "selftest": return SelfTest();
                     case "version": Cli.Out("ServerNow " + Kit.Version); return 0;
                     case "help": Help(); return 0;
@@ -107,6 +111,7 @@ namespace ServerNow
             Cli.Out("                                recycle on|off, allow-ips \"<list>\", deny-ips \"<list>\"   " + I18n.T("휴지통 · IP 허용 · 차단 (빈 값 \"\" = 없음)"));
             Cli.Out("  links [list] | links del <id> | links clear   " + I18n.T("웹 공유 링크"));
             Cli.Out("  lab list | lab on|off <name> | lab revert-all   " + I18n.T("실험실 (불안정할 수 있음)"));
+            Cli.Out("  upnp status | scan | on | off | ports sftp,now,web,dav   " + I18n.T("UPnP 로 공유기 포트 열기 (인터넷에 노출, 기본 꺼짐)"));
             Cli.Out("  smb list | smb add <name> <path> [--user U] [--write] | smb del <name>   " + I18n.T("Windows 파일 공유 (관리자)"));
             Cli.Out("  autostart quiet|uac|off|status  " + I18n.T("로그온할 때 자동 실행: quiet = 조용히 (작업 스케줄러, 관리자), uac = UAC 창으로 확인"));
             Cli.Out("  nowlink pair [--user U] | unpair | status   " + I18n.T("이 PC 의 ClientNow 를 비밀번호 없이 연결"));
@@ -412,6 +417,48 @@ namespace ServerNow
             Cli.Err("lab list | lab on|off <name> | lab revert-all"); return 2;
         }
 
+        /// <summary>UPnP: scan 은 공유기를 찾기만 함 (아무것도 바꾸지 않음). on/off 는 설정만 바꾸고 실행 중인 ServerNow 가 열고 닫음</summary>
+        static int UpnpCmd(List<string> a)
+        {
+            var c = Hub.Config;
+            string sub = a.Count > 0 ? a[0].ToLowerInvariant() : "status"; if (a.Count > 0) a.RemoveAt(0);
+            switch (sub)
+            {
+                case "status":
+                    if (Cli.Json) { Cli.JsonOut(MiniJson.O("on", c.Upnp, "ports", c.UpnpWhat, "lanOnly", c.LanOnly)); return 0; }
+                    Cli.Out("UPnP: " + OnOff(c.Upnp) + "   " + I18n.T("열 서버") + ": " + c.UpnpWhat + (c.Upnp && c.LanOnly ? "   (" + I18n.T("'같은 네트워크에서만' 이 켜져 있어 포트를 열지 않습니다") + ")" : ""));
+                    return 0;
+                case "scan":
+                    {
+                        var l = Upnp.Discover(3000);
+                        if (Cli.Json) { Cli.JsonOut(l.Select(g => (object)MiniJson.O("name", g.Name, "control", g.Control, "service", g.Service, "local", g.LocalIp)).ToList()); return 0; }
+                        if (l.Count == 0) { Cli.Out(I18n.T("공유기를 찾지 못했습니다 — 공유기가 UPnP 를 지원하지 않거나 꺼져 있습니다")); return 1; }
+                        foreach (var g in l) Cli.Out(g.Name + "  " + g.Service + "  " + g.Control + "  (" + g.LocalIp + ")");
+                        return 0;
+                    }
+                case "on":
+                    Cli.Out(I18n.T(UpnpWarning));
+                    if (!Cli.Confirm("이해했고 켭니다")) return 1;
+                    c.Upnp = true; c.LanOnly = false; c.Save();
+                    Cli.Out(I18n.T("UPnP 를 켰습니다. 실행 중인 ServerNow 가 공유기 포트를 엽니다 ('같은 네트워크에서만' 은 꺼짐)."));
+                    return 0;
+                case "off":
+                    c.Upnp = false; c.Save();
+                    try { Upnp.RemoveAll(); } catch { }
+                    Cli.Out(I18n.T("UPnP 를 껐습니다. 공유기에 연 포트를 닫았습니다.")); return 0;
+                case "ports":
+                    {
+                        var l = string.Join(",", a).Split(',').Select(x => x.Trim().ToLowerInvariant()).Where(x => x.Length > 0).Distinct().ToList();
+                        var bad = l.Where(x => !Upnp.Kinds.Contains(x)).ToList();
+                        if (bad.Count > 0 || l.Count == 0) { Cli.Err("upnp ports sftp,now,web,dav"); return 2; }
+                        c.UpnpWhat = string.Join(",", l); c.Save(); Cli.Out("upnp ports = " + c.UpnpWhat); return 0;
+                    }
+            }
+            Cli.Err("upnp status | scan | on | off | ports <list>"); return 2;
+        }
+
+        public const string UpnpWarning = "UPnP 로 공유기 포트를 열면 이 PC 가 인터넷에 노출됩니다.\n\n• 인터넷의 누구나 이 PC 의 서버에 접속을 시도할 수 있습니다 (비밀번호 대입 공격 등). 사용자마다 길고 다른 비밀번호를 쓰세요.\n• '같은 네트워크에서만 접속 허용' 이 꺼집니다.\n• FTP 는 열지 않습니다. 암호화되는 SFTP · ClientNow (또는 HTTPS 로 켠 웹 · WebDAV) 만 여는 것을 권합니다.\n• 공유기 설정이 바뀝니다 — 끄거나, ServerNow 를 끝내거나, 제거하면 연 포트를 닫습니다 (임대 1시간, 20분마다 다시 등록).";
+
         static int SmbCmd(List<string> a)
         {
             string sub = a.Count > 0 ? a[0].ToLowerInvariant() : "list"; if (a.Count > 0) a.RemoveAt(0);
@@ -546,6 +593,41 @@ namespace ServerNow
                 Check("lab backup: no leftover", hadBackup || !NowLabs.SysBackup.Has("selftest.reg"));
             }
             finally { try { Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(@"Software\NowTest", false); } catch { } }
+            // UPnP: 설명 XML 해석 + 가짜 공유기(127.0.0.1)로 SOAP 왕복 — 진짜 공유기는 건드리지 않음
+            Check("UPnP SSDP LOCATION", Upnp.ParseLocation("HTTP/1.1 200 OK\r\nST: x\r\nLocation: http://192.168.0.1:5000/rootDesc.xml\r\n\r\n") == "http://192.168.0.1:5000/rootDesc.xml");
+            var gd = Upnp.ParseDescription("<root><device><friendlyName>Test Router</friendlyName><serviceList><service><serviceType>urn:schemas-upnp-org:service:Layer3Forwarding:1</serviceType><controlURL>/l3f</controlURL></service>"
+                + "<service><serviceType>urn:schemas-upnp-org:service:WANPPPConnection:1</serviceType><controlURL>/ppp</controlURL></service><service><serviceType>urn:schemas-upnp-org:service:WANIPConnection:1</serviceType><controlURL>ctl/IPConn</controlURL></service></serviceList></device></root>", "http://192.168.0.1:5000/desc/root.xml");
+            Check("UPnP description → WANIPConnection controlURL", gd != null && gd.Control == "http://192.168.0.1:5000/desc/ctl/IPConn" && gd.Service.EndsWith("WANIPConnection:1") && gd.Name == "Test Router");
+            var fake = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0); fake.Start();
+            var got = new List<string>();
+            var srv = new Thread(() =>
+            {
+                try
+                {
+                    for (int n = 0; n < 5; n++)
+                        using (var cl = fake.AcceptTcpClient())
+                        {
+                            var ns = cl.GetStream(); var hdr = new StringBuilder(); int len = 0;
+                            while (!hdr.ToString().EndsWith("\r\n\r\n")) { int ch = ns.ReadByte(); if (ch < 0) break; hdr.Append((char)ch); }
+                            var mm = System.Text.RegularExpressions.Regex.Match(hdr.ToString(), @"Content-Length:\s*(\d+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase); if (mm.Success) len = int.Parse(mm.Groups[1].Value);
+                            var bb = new byte[len]; int r = 0; while (r < len) { int k = ns.Read(bb, r, len - r); if (k <= 0) break; r += k; }
+                            string body = Encoding.UTF8.GetString(bb); lock (got) got.Add(body);
+                            bool fail = body.Contains("AddPortMapping") && body.Contains("<NewLeaseDuration>3600<");
+                            string resp = fail ? "<s:Envelope><s:Body><s:Fault><detail><UPnPError><errorCode>725</errorCode><errorDescription>OnlyPermanentLeasesSupported</errorDescription></UPnPError></detail></s:Fault></s:Body></s:Envelope>"
+                                : body.Contains("GetExternalIPAddress") ? "<s:Envelope><s:Body><u:GetExternalIPAddressResponse><NewExternalIPAddress>203.0.113.5</NewExternalIPAddress></u:GetExternalIPAddressResponse></s:Body></s:Envelope>" : "<s:Envelope><s:Body/></s:Envelope>";
+                            var rb = Encoding.UTF8.GetBytes(resp);
+                            var h = Encoding.ASCII.GetBytes((fail ? "HTTP/1.1 500 Internal Server Error" : "HTTP/1.1 200 OK") + "\r\nContent-Type: text/xml\r\nContent-Length: " + rb.Length + "\r\nConnection: close\r\n\r\n");
+                            ns.Write(h, 0, h.Length); ns.Write(rb, 0, rb.Length);
+                        }
+                }
+                catch { }
+            }) { IsBackground = true };
+            srv.Start();
+            var fg = new Upnp.Gateway { Control = "http://127.0.0.1:" + ((System.Net.IPEndPoint)fake.LocalEndpoint).Port + "/ctl", Service = "urn:schemas-upnp-org:service:WANIPConnection:1", LocalIp = "192.168.0.6", Name = "fake" };
+            Check("UPnP AddPortMapping (725 → permanent lease)", Upnp.Add(fg, 40022, "ServerNow test") == null && got.Count == 2 && got[1].Contains("<NewLeaseDuration>0<") && got[1].Contains("<NewInternalClient>192.168.0.6<"));
+            Check("UPnP GetExternalIPAddress", Upnp.ExternalIp(fg) == "203.0.113.5");
+            Check("UPnP DeletePortMapping", Upnp.Delete(fg, 40022) == null && got.Count == 4 && got[3].Contains("DeletePortMapping") && got[3].Contains("<NewExternalPort>40022<"));
+            fake.Stop();
             // 읽기만 (시스템 값은 바꾸지 않음)
             var sch = Labs.ActiveScheme(); var (wac, wdc) = Labs.WifiIdx(sch);
             Cli.Out("INFO  power scheme " + (sch ?? "-") + " · Wi-Fi power saving AC " + wac + " DC " + wdc + " · adapters allowing power-off " + Labs.NicsAllowingOff().Count);

@@ -40,7 +40,12 @@ namespace ServerNow
             Shown += (s, e) =>
             {
                 if (StartInTray) { StartInTray = false; BeginInvoke(new Action(ToTray)); }
-                else Warn();
+                else
+                {
+                    Warn();
+                    // 처음 켰을 때 (설정에 완료 표시가 없으면) 처음 설정 마법사 — 로그온 자동 실행(--tray) 때는 띄우지 않음
+                    if (!_demo && !FirstRun.Done) BeginInvoke(new Action(() => { Setup.Open(this); if (!IsDisposed) RefreshPage(); }));
+                }
             };
         }
         static FileSystemWatcher _watch;
@@ -672,6 +677,11 @@ namespace ServerNow
         void BuildMore(FlowLayoutPanel f)
         {
             var c = Hub.Config;
+            var fr = new TCard("처음 설정", "테마 · 시작 · 폴더 · 사용자 · 포트 · 인터넷(UPnP) · 실험실을 한 단계씩 다시 정합니다");
+            var again = new TButton("처음 설정 다시…", BtnKind.Normal, "");
+            again.Click += (s, e) => { if (_demo) return; Setup.Open(this); if (!IsDisposed) RefreshPage(); };
+            Full(fr, again);
+            f.Controls.Add(fr);
             var pc = new TCard("포트", "바꾸면 그 서버만 다시 시작합니다");
             TNumber N(int v, int min = 1, int max = 65535) => new TNumber(min, max, T.Dpi(96)) { Value = v };
             var sp = N(c.SftpPort); var fp = N(c.FtpPort); var dp = N(c.DavPort); var np = N(c.NowPort); var wp = N(c.WebPort);
@@ -719,6 +729,24 @@ namespace ServerNow
                 Banner(I18n.T("주소 목록을 적용했습니다. 새 연결부터 따릅니다."), ("닫기", () => Banner(null), false));
             };
             Full(sc, ipApply);
+            var up = new TCheck("UPnP 로 공유기 포트 열기 (인터넷에 노출)") { Checked = c.Upnp };
+            var upSt = L.Text(UpnpText(c), true, 760);
+            up.CheckedChanged += (s, e) =>
+            {
+                if (_demo || up.Checked == c.Upnp) return;
+                if (up.Checked)
+                {
+                    if (c.Users.Count == 0) { Dialogs.Error(this, "먼저 사용자를 만드세요 (이전 단계 또는 '사용자' 페이지)."); up.Checked = false; return; }
+                    if (!Dialogs.Confirm(this, Program.UpnpWarning, "이해했고 켭니다", "취소", true, I18n.T("인터넷에 노출됩니다"))) { up.Checked = false; return; }
+                    c.Upnp = true; if (c.LanOnly) { c.LanOnly = false; lan.Checked = false; Task.Run(() => Sys.EnsureFirewall()); }
+                    c.Save(); Upnp.SyncAsync();
+                }
+                else { c.Upnp = false; c.Save(); Task.Run(() => Upnp.RemoveAll()); }
+                upSt.Text = UpnpText(c);
+            };
+            Action upCh = () => { if (!upSt.IsDisposed && IsHandleCreated) BeginInvoke(new Action(() => { if (!upSt.IsDisposed) upSt.Text = UpnpText(Hub.Config); })); };
+            Upnp.Changed += upCh; upSt.Disposed += (s, e) => Upnp.Changed -= upCh;
+            Full(sc, up); Full(sc, upSt);
             Full(sc, Sub("로그인을 10분 안에 8번 틀린 주소는 15분 동안 막습니다. 인터넷에 열려면 '같은 네트워크에서만' 을 끄고 공유기에서 포트를 열어야 합니다 — SFTP 또는 ClientNow 만 여는 것을 권합니다 (FTP · HTTP WebDAV 는 암호화되지 않음)."));
             string sshFp = "…", tlsFp = "…";
             var fpl = L.Text("", true, 760);
@@ -806,6 +834,13 @@ namespace ServerNow
             Full(lk, bar);
             f.Controls.Add(lk);
             BuildLabs(f);
+        }
+
+        static string UpnpText(ServerConfig c)
+        {
+            if (_demo || !c.Upnp) return I18n.T("꺼짐 — 열 서버") + ": " + string.Join(", ", (c.UpnpWhat ?? "").Split(',').Where(k => k.Length > 0).Select(k => I18n.T(Upnp.KindLabel(k)))) + " · " + I18n.T("FTP 는 열지 않음") + " · CLI: servernow upnp";
+            if (c.LanOnly) return I18n.T("'같은 네트워크에서만' 이 켜져 있어 포트를 열지 않았습니다");
+            return Upnp.Status.Length == 0 ? I18n.T("공유기에 포트를 여는 중…") : Upnp.Status + (Upnp.External.Length > 0 ? " · " + I18n.T("바깥 주소") + " " + Upnp.External : "");
         }
 
         /// <summary>웹 공유 링크 목록 · 끊기 (링크 주소 자체는 만들 때 한 번만 보임)</summary>

@@ -17,8 +17,12 @@ import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
 
-/** 폰 언어가 한국어면 ko, 아니면 en */
-fun t(ko: String, en: String) = if (Locale.getDefault().language == "ko") ko else en
+/** 화면 언어: 설정의 lang (auto · ko · en). auto 면 폰 언어가 한국어일 때 ko. pick 은 App 이 Compose 상태로 바꿔 끼움 (바꾸면 화면이 다시 그려짐) */
+object Lang {
+    @Volatile var pick: () -> String = { "auto" }
+    val ko get() = when (pick()) { "ko" -> true; "en" -> false; else -> Locale.getDefault().language == "ko" }
+}
+fun t(ko: String, en: String) = if (Lang.ko) ko else en
 
 data class Config(
     val root: String = "",
@@ -27,6 +31,8 @@ data class Config(
     val user: String = "phone", val pwHash: String = "", val ha1: String = "",
     val readOnly: Boolean = false, val lanOnly: Boolean = true, val guest: Boolean = false,
     val discovery: Boolean = true, val bootStart: Boolean = false, val theme: String = "system",
+    /** UPnP 로 공유기에 웹 · WebDAV 포트 열기 (기본 꺼짐, 비밀번호 · 모든 네트워크 허용일 때만) */
+    val upnp: Boolean = false,
 ) {
     val hasPassword get() = pwHash.isNotEmpty()
 }

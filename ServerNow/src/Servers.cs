@@ -44,6 +44,7 @@ namespace NowNet
                 Discovery.Apply();
                 Labs.AwakeKick();
             }
+            Upnp.SyncAsync();
             Changed?.Invoke();
         }
         static bool NeedsRestart(IListener l) => (l == Dav && Dav.Tls != Hub.Config.DavTls) || (l == Web && Web.Tls != Hub.Config.WebTls);
@@ -51,6 +52,7 @@ namespace NowNet
         public static void StopAll()
         {
             lock (typeof(Servers)) { foreach (var l in All) if (l.Running) l.Stop(); Discovery.Stop(); }
+            try { Upnp.RemoveAll(); } catch (Exception ex) { Kit.Log("UPnP 닫기 실패: " + ex.Message); }   // 끝낼 때 공유기에 연 포트도 닫음
             Changed?.Invoke();
         }
 

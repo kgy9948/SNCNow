@@ -41,7 +41,7 @@ class ServerService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACT_STOP) {
-            worker.execute { Servers.stop(); main.post { releaseLocks(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() } }
+            worker.execute { Servers.stop(); Upnp.sync(); main.post { releaseLocks(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() } }
             return START_NOT_STICKY
         }
         goForeground()
@@ -53,6 +53,7 @@ class ServerService : Service() {
         val root = Storage.effectiveRoot(this)
         worker.execute {
             Servers.start(root)
+            Upnp.sync()   // UPnP 를 켰으면 공유기 포트를 열거나 (포트가 바뀌었으면) 다시 엶
             main.post {
                 if (!Hub.running) { releaseLocks(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
                 else { acquireLocks(); goForeground() }
@@ -106,7 +107,7 @@ class ServerService : Service() {
 
     override fun onDestroy() {
         releaseLocks()
-        if (Hub.running) Thread { Servers.stop() }.start()
+        if (Hub.running) Thread { Servers.stop(); Upnp.sync() }.start()
         worker.shutdown()
         super.onDestroy()
     }

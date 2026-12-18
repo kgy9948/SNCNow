@@ -600,3 +600,81 @@ Windows 레지스트리를 바꿉니다.\n\n바꾸는 것:\n• HKLM\\SOFTWARE\\
 CLI: servernow lab list · servernow lab on|off <이름> · servernow lab revert-all	CLI: servernow lab list · servernow lab on|off <name> · servernow lab revert-all
 잠자기 막음 (실험실: 접속 중)	Sleep blocked (Labs: clients connected)
 잠자기 막기 풀림	Sleep block released
+# 처음 설정 마법사 · UPnP (1.5.0)
+처음 설정	First-time setup
+이전	Back
+다음	Next
+{0} / {1} 단계	Step {0} of {1}
+모양	Appearance
+테마와 언어를 고릅니다.	Choose the theme and language.
+기본은 '자동' — Windows 의 밝은 · 어두운 모드와 표시 언어를 따릅니다.	The default is 'Auto' — follows Windows' light/dark mode and display language.
+준비 끝	All set
+설정에서 언제든 바꿀 수 있습니다.	You can change all of this in Settings at any time.
+바꾼 것	What changed
+바꾼 것이 없습니다 — 지금까지의 설정 그대로 씁니다.	Nothing changed — your current settings stay as they are.
+건너뛴 단계	Skipped steps
+이 마법사는 설정 › '처음 설정 다시' 로 언제든 다시 열 수 있습니다.	You can reopen this wizard any time from Settings › 'Run first-time setup again'.
+처음 설정 다시…	Run first-time setup again…
+시작	Startup
+폴더 고르기…	Choose folder…
+아직 다듬는 중인 기능입니다. 모두 기본 꺼짐이고, 여기서 켜면 바로 적용됩니다.	Features still being polished. All are off by default; turning one on here applies it right away.
+설정 › 실험실 › '모두 되돌리기' 로 언제든 원래대로 돌릴 수 있습니다.	You can undo everything any time with Settings › Labs › 'Revert all'.
+테마 · 시작 · 폴더 · 사용자 · 포트 · 인터넷(UPnP) · 실험실을 한 단계씩 다시 정합니다	Set the theme, startup, folders, users, ports, internet access (UPnP) and Labs again, step by step
+UPnP 로 공유기 포트 열기 (인터넷에 노출)	Open router ports with UPnP (exposes this PC to the internet)
+먼저 사용자를 만드세요 (이전 단계 또는 '사용자' 페이지).	Create a user first (previous step or the 'Users' page).
+인터넷에 노출됩니다	This exposes your PC to the internet
+꺼짐 — 열 서버	Off — servers to open
+FTP 는 열지 않음	FTP is never opened
+'같은 네트워크에서만' 이 켜져 있어 포트를 열지 않았습니다	'Local network only' is on, so no ports were opened
+'같은 네트워크에서만' 이 켜져 있어 포트를 열지 않습니다	'Local network only' is on, so no ports are opened
+공유기에 포트를 여는 중…	Opening ports on the router…
+바깥 주소	public address
+UPnP 로 공유기 포트 열기 (인터넷에 노출, 기본 꺼짐)	Open router ports with UPnP (exposes the PC to the internet, off by default)
+열 서버	Servers to open
+공유기를 찾지 못했습니다 — 공유기가 UPnP 를 지원하지 않거나 꺼져 있습니다	No router found — the router doesn't support UPnP or has it turned off
+UPnP 를 켰습니다. 실행 중인 ServerNow 가 공유기 포트를 엽니다 ('같은 네트워크에서만' 은 꺼짐).	UPnP is on. The running ServerNow will open the router ports ('Local network only' is now off).
+UPnP 를 껐습니다. 공유기에 연 포트를 닫았습니다.	UPnP is off. The ports opened on the router were closed.
+UPnP 로 공유기 포트를 열면 이 PC 가 인터넷에 노출됩니다.\n\n• 인터넷의 누구나 이 PC 의 서버에 접속을 시도할 수 있습니다 (비밀번호 대입 공격 등). 사용자마다 길고 다른 비밀번호를 쓰세요.\n• '같은 네트워크에서만 접속 허용' 이 꺼집니다.\n• FTP 는 열지 않습니다. 암호화되는 SFTP · ClientNow (또는 HTTPS 로 켠 웹 · WebDAV) 만 여는 것을 권합니다.\n• 공유기 설정이 바뀝니다 — 끄거나, ServerNow 를 끝내거나, 제거하면 연 포트를 닫습니다 (임대 1시간, 20분마다 다시 등록).	Opening router ports with UPnP exposes this PC to the internet.\n\n• Anyone on the internet can try to connect to the servers on this PC (password guessing and so on). Use long, different passwords for every user.\n• 'Allow connections from the local network only' is turned off.\n• FTP is never opened. Opening only the encrypted SFTP and ClientNow (or Web/WebDAV with HTTPS) is recommended.\n• Your router's settings change — the ports are closed when you turn this off, quit ServerNow or uninstall it (1-hour lease, renewed every 20 minutes).
+Windows 에 로그인할 때 서버를 자동으로 켤지 정합니다.	Choose whether the server starts automatically when you sign in to Windows.
+'조용히 실행' 은 작업 스케줄러로 관리자 권한을 받아 UAC 창 없이 켭니다. ServerNow 는 이미 관리자 권한으로 실행 중이라 따로 묻지 않습니다.	'Run quietly' uses Task Scheduler to start with admin rights and no UAC prompt. ServerNow already runs as administrator, so it won't ask again.
+알림 영역에서 계속 실행	Keep running in the notification area
+공유 폴더 · 사용자	Shared folders · Users
+다른 기기에서 접속할 사용자와 그 사용자에게 보일 폴더를 정합니다.	Choose the user other devices sign in as, and the folder that user sees.
+첫 사용자 만들기	Create the first user
+사용자 더 만들기 (선택)	Create another user (optional)
+비워 두면 나중에 '사용자' 페이지에서 만들 수 있습니다.	Leave it empty to create one later on the 'Users' page.
+지금 사용자	Current users
+비워 두면 그대로 둡니다.	leave it empty to keep things as they are.
+이 폴더에 올리고 지우는 것도 허용 (읽기 · 쓰기)	Also allow uploading and deleting in this folder (read/write)
+서버 이름	Server name
+ClientNow 에 보이는 이름	Name shown in ClientNow
+보이는 폴더를 고르세요.	Choose the folder to share.
+사용자 {0} — {1} ({2})	User {0} — {1} ({2})
+서버 · 포트	Servers · Ports
+켤 프로토콜과 포트, 접속을 받을 범위를 정합니다.	Choose the protocols and ports to run, and where connections are accepted from.
+암호화 · 대부분의 앱이 지원	Encrypted · supported by most apps
+오래된 앱 · 카메라 · 프린터	Older apps · cameras · printers
+Windows 탐색기 · 파일 앱	Windows Explorer · file apps
+가장 빠름 · 암호화	Fastest · encrypted
+앱 없이 브라우저로	In a browser, no app needed
+인터넷에서 접속하려면 다음 단계의 UPnP 또는 공유기의 포트 포워딩이 필요합니다.	To connect from the internet you need UPnP (next step) or port forwarding on your router.
+모든 네트워크에서 접속을 받으면 인터넷의 누구나 이 PC 에 접속을 시도할 수 있습니다 (공유기에서 포트를 열었을 때). 계속할까요?	Accepting connections from any network lets anyone on the internet try to connect to this PC (when ports are open on the router). Continue?
+같은 네트워크에서만 접속 허용	Allow connections from the local network only
+모든 네트워크에서 접속 허용	Allow connections from any network
+찾기 꺼짐	discovery off
+인터넷에서 접속 (UPnP)	Access from the internet (UPnP)
+밖에서도 접속하려면 공유기 포트를 열어야 합니다. 기본은 꺼짐입니다.	To connect from outside, router ports must be opened. Off by default.
+UPnP 로 공유기 포트 열기	Open router ports with UPnP
+켜면 이 PC 가 인터넷에 노출됩니다. 꼭 필요할 때만 켜세요.	Turning this on exposes this PC to the internet. Only turn it on when you really need it.
+암호화 없음 (HTTP)	not encrypted (HTTP)
+FTP 는 열지 않습니다 (수동 포트가 많고 암호화되지 않음). 켜 둔 서버만 열고, 끄거나 ServerNow 를 끝내거나 제거하면 닫습니다. 공유기에는 1시간 임대로 등록하고 20분마다 다시 등록합니다.	FTP is never opened (many passive ports, no encryption). Only running servers are opened; they're closed when you turn this off, quit ServerNow or uninstall it. Mappings use a 1-hour lease renewed every 20 minutes.
+공유기 찾기 (확인만)	Find router (check only)
+UPnP 공유기를 찾았습니다: {0}	Found a UPnP router: {0}
+열 서버를 하나 이상 고르세요.	Choose at least one server to open.
+다음에 할 일	Next steps
+'사용자' 페이지에서 사용자를 만들고 공유할 폴더를 고르세요.	Create a user on the 'Users' page and pick the folders to share.
+다른 기기에서 '한눈에' 의 주소로 접속하세요 (같은 네트워크면 ClientNow 가 자동으로 찾음).	Connect from other devices using the addresses on 'Overview' (ClientNow finds this server automatically on the same network).
+Windows 파일 공유(SMB) 는 'Windows 공유' 페이지에서 따로 관리합니다.	Windows file sharing (SMB) is managed separately on the 'Windows sharing' page.
+일부 포트를 열지 못했습니다	Some ports could not be opened
+{0} 에서 열었습니다	Opened on {0}
+다른 기기가 이미 이 포트를 쓰고 있음	another device already uses this port

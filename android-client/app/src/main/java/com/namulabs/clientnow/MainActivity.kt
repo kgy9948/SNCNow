@@ -85,7 +85,7 @@ class MainActivity : ComponentActivity() {
                         surfaceContainerHigh = p.surface, surfaceContainerHighest = p.surface, onSurface = p.text, onSurfaceVariant = p.sub, outline = p.border, secondaryContainer = p.accent.copy(alpha = 0.22f), error = p.bad)
                              else lightColorScheme(primary = p.accent, onPrimary = Color.White, background = p.window, surface = p.window, surfaceContainer = p.surface,
                         surfaceContainerHigh = p.surface, surfaceContainerHighest = p.surface, onSurface = p.text, onSurfaceVariant = p.sub, outline = p.border, secondaryContainer = p.accent.copy(alpha = 0.16f), error = p.bad)
-                MaterialTheme(colorScheme = scheme) { Surface(Modifier.fillMaxSize(), color = p.window) { Root() } }
+                MaterialTheme(colorScheme = scheme) { Surface(Modifier.fillMaxSize(), color = p.window) { if (Store.firstRun) FirstRunWizard() else Root() } }
             }
         }
     }
@@ -383,7 +383,7 @@ private fun DiscoverDialog(onClose: () -> Unit, onPick: (Site) -> Unit) {
         dismissButton = { TextButton({ round++ }, enabled = found != null) { Text(t("다시 찾기", "Search again")) } })
 }
 
-private fun fromFound(f: Discover.Found, proto: String, port: Int) =
+internal fun fromFound(f: Discover.Found, proto: String, port: Int) =
     Site(name = f.name, proto = proto, host = f.address, port = if (port == Site.defaultPort(proto)) 0 else port)
 
 // ═══════════ 확인 창 ═══════════
@@ -461,6 +461,13 @@ private fun SettingsScreen() {
                         FilterChip(Store.theme == k, { Store.saveTheme(k) }, label = { Text(l) })
                     }
                 }
+                Text(t("언어", "Language"), color = p.sub, fontSize = 13.sp)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("auto" to t("자동", "Auto"), "ko" to "한국어", "en" to "English").forEach { (k, l) ->
+                        FilterChip(Store.lang == k, { Store.saveLang(k) }, label = { Text(l) })
+                    }
+                }
+                OutlinedButton({ Store.firstRun = true }, shape = Btn) { Text(t("처음 설정 다시", "Run first-time setup again")) }
             }
         }
         item {
@@ -534,7 +541,7 @@ private fun LabToggle(title: String, sub: String, value: Boolean, onChange: (Boo
 
 /** 실험실: 모두 기본 꺼짐. ⚠ 는 Android 시스템 설정을 바꾸는 것 — 경고를 읽고 '이해했고 켭니다' 를 눌러야 켜짐 */
 @Composable
-private fun LabsCard() {
+internal fun LabsCard() {
     val p = LocalPal.current
     val ctx = LocalContext.current
     @Suppress("UNUSED_VARIABLE") val tick = Labs.tick

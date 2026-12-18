@@ -85,6 +85,9 @@ namespace NowNet
         public string AllowIps = "", DenyIps = "";
         /// <summary>웹 공유 링크 (로그인 없이 받기)</summary>
         public List<ShareLink> Links = new List<ShareLink>();
+        /// <summary>UPnP 로 공유기 포트 열기 (기본 꺼짐) · 열 서버 (sftp,now,web,dav)</summary>
+        public bool Upnp = false;
+        public string UpnpWhat = "sftp,now";
 
         public static string FilePath => Path.Combine(Kit.DataDir, "server.json");
         static readonly object L = new object();
@@ -109,6 +112,7 @@ namespace NowNet
                 c.Limits = Limits.FromJson(MiniJson.Get(o, "limits"));
                 c.Web = B("web", false); c.WebTls = B("webTls", false); c.WebPort = N("webPort", c.WebPort);
                 c.Recycle = B("recycle", true); c.AllowIps = MiniJson.Str(o, "allowIps") ?? ""; c.DenyIps = MiniJson.Str(o, "denyIps") ?? "";
+                c.Upnp = B("upnp", false); c.UpnpWhat = MiniJson.Str(o, "upnpWhat") ?? c.UpnpWhat;
                 foreach (var lo in MiniJson.Arr(MiniJson.Get(o, "links")) ?? new List<object>()) { var l = ShareLink.FromJson(lo); if (l != null) c.Links.Add(l); }
                 var ao = MiniJson.Get(o, "admin");
                 if (ao != null) c.Admin = new User { Name = "admin", Salt = MiniJson.Str(ao, "salt") ?? "", Hash = MiniJson.Str(ao, "hash") ?? "", Iter = (int)MiniJson.Num(ao, 60000, "iter") };
@@ -136,7 +140,7 @@ namespace NowNet
             var o = MiniJson.O("sftp", Sftp, "ftp", Ftp, "dav", Dav, "now", Now, "discovery", Discovery, "lanOnly", LanOnly, "ftpTlsRequired", FtpTlsRequired, "davTls", DavTls,
                 "sftpPort", (double)SftpPort, "ftpPort", (double)FtpPort, "davPort", (double)DavPort, "nowPort", (double)NowPort, "pasvMin", (double)PasvMin, "pasvMax", (double)PasvMax,
                 "serverName", ServerName, "limits", Limits.ToJson(),
-                "web", Web, "webTls", WebTls, "webPort", (double)WebPort, "recycle", Recycle, "allowIps", AllowIps, "denyIps", DenyIps,
+                "web", Web, "webTls", WebTls, "webPort", (double)WebPort, "recycle", Recycle, "allowIps", AllowIps, "denyIps", DenyIps, "upnp", Upnp, "upnpWhat", UpnpWhat,
                 "links", Links.Select(l => l.ToJson()).ToList(), "admin", MiniJson.O("salt", Admin.Salt, "hash", Admin.Hash, "iter", (double)Admin.Iter),
                 "users", Users.Select(u => (object)MiniJson.O("name", u.Name, "salt", u.Salt, "hash", u.Hash, "iter", (double)u.Iter, "enabled", u.Enabled, "lastLogin", u.LastLogin, "link", u.LinkHash, "maxKBs", (double)u.MaxKBs, "maxConn", (double)u.MaxConn, "expires", u.Expires, "keys", u.Keys.Select(k => (object)k).ToList(),
                     "mounts", u.Mounts.Select(m => (object)MiniJson.O("name", m.Name, "path", m.Path, "write", m.Write)).ToList())).ToList());

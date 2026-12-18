@@ -24,6 +24,7 @@ class App : Application() {
         super.onCreate()
         Prefs.init(this)
         Labs.init(this)
+        Upnp.init(this)
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(ServerService.CHANNEL, t("서버 실행 중", "Server running"), NotificationManager.IMPORTANCE_LOW).apply {
             description = t("ServerNow 가 켜져 있는 동안 주소를 보여 줍니다", "Shows the address while ServerNow is running")
@@ -38,11 +39,18 @@ object Prefs {
     var ui by mutableStateOf(Config())
     /** 권한 화면에서 돌아올 때 다시 그리기 */
     var storageTick by mutableIntStateOf(0)
+    /** 화면 언어 (auto · ko · en) */
+    var lang by mutableStateOf("auto")
+    /** 첫 실행 설정 화면을 보여 줄지 (설정 › '처음 설정 다시' 로도 켬) */
+    var firstRun by mutableStateOf(false)
 
     fun init(ctx: Context) {
         sp = ctx.getSharedPreferences("servernow", Context.MODE_PRIVATE)
         val c = load()
         Hub.cfg = c; ui = c
+        lang = sp.getString("lang", "auto") ?: "auto"
+        Lang.pick = { lang }
+        firstRun = !sp.getBoolean("firstRunDone", false)
         Hub.appVersion = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "1.0.0"
         Hub.deviceName = runCatching { Settings.Global.getString(ctx.contentResolver, "device_name") }.getOrNull()?.takeIf { it.isNotBlank() } ?: Build.MODEL
         Hub.host = Build.MODEL ?: "Android"
@@ -58,24 +66,33 @@ object Prefs {
             user = sp.getString("user", d.user) ?: d.user, pwHash = sp.getString("pwHash", "") ?: "", ha1 = sp.getString("ha1", "") ?: "",
             readOnly = sp.getBoolean("readOnly", d.readOnly), lanOnly = sp.getBoolean("lanOnly", d.lanOnly), guest = sp.getBoolean("guest", d.guest),
             discovery = sp.getBoolean("discovery", d.discovery), bootStart = sp.getBoolean("bootStart", d.bootStart), theme = sp.getString("theme", d.theme) ?: d.theme,
-        )
+            upnp = sp.getBoolean("upnp", d.upnp),
+        ).let(::sane)
     }
 
     private fun save(c: Config) {
         sp.edit().putString("root", c.root).putBoolean("dav", c.dav).putInt("davPort", c.davPort).putBoolean("ftp", c.ftp).putInt("ftpPort", c.ftpPort)
             .putInt("pasvFrom", c.pasvFrom).putInt("pasvTo", c.pasvTo).putString("user", c.user).putString("pwHash", c.pwHash).putString("ha1", c.ha1)
             .putBoolean("readOnly", c.readOnly).putBoolean("lanOnly", c.lanOnly).putBoolean("guest", c.guest).putBoolean("discovery", c.discovery)
-            .putBoolean("bootStart", c.bootStart).putString("theme", c.theme).apply()
+            .putBoolean("bootStart", c.bootStart).putString("theme", c.theme).putBoolean("upnp", c.upnp).apply()
     }
+
+    /** UPnP 는 비밀번호가 있고 손님 접속이 꺼져 있고 '같은 네트워크에서만' 이 꺼져 있을 때만 (아니면 열어 봐야 막히거나 위험) */
+    private fun sane(c: Config) = if (c.upnp && (c.lanOnly || c.guest || !c.hasPassword)) c.copy(upnp = false) else c
+
+    fun saveLang(v: String) { lang = v; sp.edit().putString("lang", v).apply() }
+    /** 첫 실행 설정을 '본 것' 으로 (중간에 닫아도) */
+    fun markFirstRunSeen() { sp.edit().putBoolean("firstRunDone", true).apply() }
 
     /** 설정 바꾸기. 포트 · 폴더처럼 서버를 다시 켜야 하는 것이 바뀌면 실행 중인 서버를 다시 켬 */
     fun update(ctx: Context, f: (Config) -> Config) {
         val old = Hub.cfg
-        val n = f(old)
+        val n = sane(f(old))
         save(n); Hub.cfg = n; ui = n
         val restart = old.root != n.root || old.dav != n.dav || old.davPort != n.davPort || old.ftp != n.ftp || old.ftpPort != n.ftpPort ||
             old.pasvFrom != n.pasvFrom || old.pasvTo != n.pasvTo || old.discovery != n.discovery
         if (Hub.running && restart) ServerService.reload(ctx)
+        else if (old.upnp != n.upnp || (n.upnp && old.davPort != n.davPort)) Upnp.sync()
     }
 }
 

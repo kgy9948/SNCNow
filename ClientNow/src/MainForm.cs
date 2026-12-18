@@ -59,6 +59,8 @@ namespace ClientNow
             // 시작 인자: ClientNow.exe sftp://user@host 처럼 주소를 주면 바로 연결
             var url = args?.FirstOrDefault(a => a.Contains("://") || a.StartsWith("\\\\"));
             if (url != null && !_demo) Shown += (s, e) => { try { Connect(ClientNow.Site.Parse(url)); } catch (Exception ex) { Dialogs.Error(this, ex.Message); } };
+            // 처음 켰을 때 (설정에 완료 표시가 없으면) 처음 설정 마법사 — 주소를 주고 연 경우는 바로 연결하므로 띄우지 않음
+            else if (!_demo && !FirstRun.Done) Shown += (s, e) => BeginInvoke(new Action(OpenSetup));
         }
 
         protected override void OnLeavePage(string key) { _onTick = null; _refreshLocal = _refreshRemote = _refreshBar = null; }
@@ -904,8 +906,22 @@ namespace ClientNow
         }
 
         // ═══════════ 설정 ═══════════
+        void OpenSetup()
+        {
+            Setup.EditSite = (o, st) => EditSite(st, true);
+            FirstRun.Run(this, Setup.Steps);
+            var d = Kit.Get("local.dir", _local);
+            if (Directory.Exists(d)) _local = d;
+            if (!IsDisposed) RefreshPage();
+        }
+
         void BuildMore(FlowLayoutPanel f)
         {
+            var frc = new TCard("처음 설정", "테마 · 시작 화면 · 전송 · 네트워크에서 찾기 · 실험실을 한 단계씩 다시 정합니다");
+            var again = new TButton("처음 설정 다시…", BtnKind.Normal, "");
+            again.Click += (s, e) => { if (!_demo) OpenSetup(); };
+            Full(frc, again);
+            f.Controls.Add(frc);
             var c = new TCard("전송");
             var par = new TNumber(1, 16, 96) { Value = (int)Kit.GetNum("parallel", 4) };
             par.ValueChanged += (s, e) => Kit.Set("parallel", (int)par.Value);

@@ -32,8 +32,8 @@ class App : Application() {
     }
 }
 
-/** 폰 언어가 한국어면 한국어, 아니면 영어 */
-fun t(ko: String, en: String) = if (Locale.getDefault().language == "ko") ko else en
+/** 화면 언어: 설정의 lang (auto · ko · en). auto 면 폰 언어가 한국어일 때 한국어. Compose 상태라 바꾸면 화면이 다시 그려짐 */
+fun t(ko: String, en: String) = if (when (Store.lang) { "ko" -> true; "en" -> false; else -> Locale.getDefault().language == "ko" }) ko else en
 
 // ═══════════ 사이트 ═══════════
 data class Site(
@@ -104,6 +104,8 @@ object Store {
     var downloadTree by mutableStateOf("")         // "" = Download/ClientNow, 아니면 SAF 트리 URI
     var parallel by mutableStateOf(2)              // 동시 전송 1–4
     var clash by mutableStateOf("ASK")             // 같은 이름일 때 기본 (Clash 이름)
+    var lang by mutableStateOf("auto")             // 화면 언어 auto · ko · en
+    var firstRun by mutableStateOf(false)          // 첫 실행 설정 화면 (설정 › '처음 설정 다시' 로도 켬)
     val sites = mutableStateListOf<Site>()
 
     fun init(ctx: Context) {
@@ -113,6 +115,8 @@ object Store {
         downloadTree = p.getString("downloadTree", "") ?: ""
         parallel = p.getInt("parallel", 2).coerceIn(1, 4)
         clash = p.getString("clash", "ASK") ?: "ASK"
+        lang = p.getString("lang", "auto") ?: "auto"
+        firstRun = !p.getBoolean("firstRunDone", false)
         sites.clear()
         try { JSONArray(p.getString("sites", "[]")).let { a -> for (i in 0 until a.length()) sites.add(Site.fromJson(a.getJSONObject(i))) } } catch (_: Exception) {}
     }
@@ -120,6 +124,9 @@ object Store {
     fun saveDownloadTree(v: String) { downloadTree = v; p.edit().putString("downloadTree", v).apply() }
     fun saveParallel(v: Int) { parallel = v.coerceIn(1, 4); p.edit().putInt("parallel", parallel).apply() }
     fun saveClash(v: String) { clash = v; p.edit().putString("clash", v).apply() }
+    fun saveLang(v: String) { lang = v; p.edit().putString("lang", v).apply() }
+    /** 첫 실행 설정을 '본 것' 으로 (중간에 닫아도) */
+    fun markFirstRunSeen() { p.edit().putBoolean("firstRunDone", true).apply() }
     fun get(key: String, def: String = "") = p.getString(key, def) ?: def
     fun put(key: String, v: String) { p.edit().putString(key, v).apply() }
 
