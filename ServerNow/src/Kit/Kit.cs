@@ -61,20 +61,30 @@ namespace NowKit
         static Dictionary<string, object> _set;
         static readonly object SetLock = new object();
         static string SetPath => Path.Combine(DataDir, "settings.json");
+        // 다른 프로세스 (명령 줄 · 관리자로 다시 실행 · 스트리밍 서버가 부른 PlayNow) 가 바꾼 값도 보이게:
+        // 파일이 바뀌었으면 다시 읽음 (0.5초에 한 번만 확인). 저장 전에도 다시 읽어 남의 값을 덮어쓰지 않음.
+        static DateTime _setTime; static int _setCheck;
         static Dictionary<string, object> S
         {
             get
             {
-                if (_set != null) return _set;
-                try { _set = File.Exists(SetPath) ? MiniJson.Obj(MiniJson.Parse(File.ReadAllText(SetPath, Encoding.UTF8))) : null; } catch { _set = null; }
-                return _set ?? (_set = new Dictionary<string, object>());
+                if (_set != null && Environment.TickCount - _setCheck < 500) return _set;
+                _setCheck = Environment.TickCount;
+                DateTime t = DateTime.MinValue;
+                try { if (File.Exists(SetPath)) t = File.GetLastWriteTimeUtc(SetPath); } catch { }
+                if (_set != null && t == _setTime) return _set;
+                Dictionary<string, object> d = null;
+                try { d = File.Exists(SetPath) ? MiniJson.Obj(MiniJson.Parse(File.ReadAllText(SetPath, Encoding.UTF8))) : null; } catch { d = null; }
+                if (d != null || _set == null) _set = d ?? new Dictionary<string, object>();   // 읽다 실패하면 (쓰는 중) 지금 것을 유지
+                _setTime = t;
+                return _set;
             }
         }
         public static string Get(string k, string def = "") { lock (SetLock) return S.TryGetValue(k, out var v) && v != null ? Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture) : def; }
         public static bool GetBool(string k, bool def) { lock (SetLock) return S.TryGetValue(k, out var v) && v is bool b ? b : def; }
         public static double GetNum(string k, double def) { lock (SetLock) return S.TryGetValue(k, out var v) && v is double d ? d : def; }
         public static object GetRaw(string k) { lock (SetLock) return S.TryGetValue(k, out var v) ? v : null; }
-        public static void Set(string k, object v) { lock (SetLock) { if (v is int i) v = (double)i; else if (v is long l) v = (double)l; if (v == null) S.Remove(k); else S[k] = v; Save(); } }
+        public static void Set(string k, object v) { lock (SetLock) { _setCheck -= 1000; if (v is int i) v = (double)i; else if (v is long l) v = (double)l; if (v == null) S.Remove(k); else S[k] = v; Save(); } }
         static void Save()
         {
             try
@@ -82,6 +92,7 @@ namespace NowKit
                 string tmp = SetPath + ".tmp";
                 File.WriteAllText(tmp, MiniJson.Write(S), new UTF8Encoding(false));
                 if (File.Exists(SetPath)) File.Replace(tmp, SetPath, null); else File.Move(tmp, SetPath);
+                try { _setTime = File.GetLastWriteTimeUtc(SetPath); } catch { }   // our own write is not "changed by someone else"
             }
             catch (Exception ex) { Log("설정 저장 실패: " + ex.Message); }
         }
@@ -223,12 +234,56 @@ namespace NowKit
         [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
         [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
 
+        [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+
+        /// <summary>창을 새로 만들어 바꿔 끼운다: 새 창을 안 보이게 다 그린 뒤 보여 주고, 그다음 옛 창을 닫음 (창이 사라지는 틈 없음).
+        /// 옛 창을 쓰고 있지 않았으면 포커스를 가져오지 않고 옛 창이 있던 순서에 둠 (게임 · 다른 창을 방해하지 않게)</summary>
+        public static void Swap(Form old, Func<Form> make, Action<Form> made)
+        {
+            if (old is KitForm okf) okf.MarkRebuilding();
+            var nf = make();
+            if (old != null)
+            {
+                nf.StartPosition = FormStartPosition.Manual;
+                nf.Bounds = old.WindowState == FormWindowState.Normal ? old.Bounds : old.RestoreBounds;
+                if (old.WindowState == FormWindowState.Maximized) nf.WindowState = FormWindowState.Maximized;
+            }
+            made?.Invoke(nf);
+            if (old == null) { nf.Show(); return; }
+            var th = nf as ThemedForm;
+            bool active = GetForegroundWindow() == old.Handle;
+            if (!active && th != null) th.NoActivateOnShow = true;
+            bool closed = false;
+            Action close = () => { if (closed) return; closed = true; if (th != null) th.NoActivateOnShow = false; if (!old.IsDisposed) { old.Hide(); old.Close(); old.Dispose(); } };
+            if (th != null) NoFlicker.WhenRevealed(nf, close);
+            nf.Show();
+            if (!active) NoFlicker.PlaceBehind(nf, old.Handle);
+            if (th == null || !nf.Visible) close();   // 숨은 채로 시작하는 창은 보여 줄 일이 없으므로 바로
+        }
+
+        /// <summary>창이 보일 때 실행. 알림 영역에 숨었거나 최소화돼 있으면 다시 열 때까지 미룸 (저절로 튀어나오지 않게)</summary>
+        static void WhenSeen(Form f, Action a)
+        {
+            bool Seen() => f.Visible && f.WindowState != FormWindowState.Minimized;
+            if (Seen()) { f.BeginInvoke(a); return; }
+            EventHandler h = null;
+            h = (s, e) =>
+            {
+                if (f.IsDisposed || !Seen()) return;
+                f.VisibleChanged -= h; f.Resize -= h;
+                NoFlicker.HideForGood(f);   // 옛 모습이 잠깐 보이지 않게
+                f.BeginInvoke(a);
+            };
+            f.VisibleChanged += h; f.Resize += h;
+        }
+
         /// <summary>GUI 실행: 언어 · 테마 · 단일 실행 · 예외 기록 · 창 다시 만들기를 맡는다</summary>
         public static void RunGui(Func<Form> make)
         {
             Application.EnableVisualStyles();
-            Application.SetCompatibleTextRenderingDefault(false);
-            Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+            try { Application.SetCompatibleTextRenderingDefault(false); } catch (InvalidOperationException) { }   // 앱이 창보다 먼저 컨트롤을 만들었으면 이미 정해짐
+            try { Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException); } catch (InvalidOperationException) { }
+            NoFlicker.KeepTrayIcon();
             Application.ThreadException += (s, e) => { Log("오류: " + e.Exception); Dialogs.Error(null, "예상하지 못한 오류가 났습니다.\n\n" + e.Exception.Message); };
             AppDomain.CurrentDomain.UnhandledException += (s, e) => Log("치명적 오류: " + e.ExceptionObject);
             I18n.Init(Get("lang", "auto"));
@@ -238,22 +293,19 @@ namespace NowKit
             Action show = null;
             show = () =>
             {
-                var old = cur;
-                if (old is KitForm okf) okf.MarkRebuilding();
-                var nf = make();
-                if (old != null && old.WindowState == FormWindowState.Normal) { nf.StartPosition = FormStartPosition.Manual; nf.Bounds = old.Bounds; }
-                cur = nf;
-                ctx.MainForm = nf;
-                nf.FormClosed += (s, e) => { if (cur == nf) ctx.ExitThread(); };
-                nf.Show();
-                if (old != null) { cur = nf; old.Hide(); old.Close(); old.Dispose(); }
+                Swap(cur, make, nf =>
+                {
+                    cur = nf;
+                    ctx.MainForm = nf;
+                    nf.FormClosed += (s, e) => { if (cur == nf) ctx.ExitThread(); };
+                });
             };
             bool pending = false;
             RebuildRequested += () =>
             {
                 if (pending || cur == null) return;
                 pending = true;
-                cur.BeginInvoke(new Action(() => { pending = false; I18n.Init(Get("lang", "auto")); ApplyTheme(); show(); }));
+                WhenSeen(cur, () => { pending = false; I18n.Init(Get("lang", "auto")); ApplyTheme(); show(); });
             };
             SystemEvents.UserPreferenceChanged += (s, e) =>
             {

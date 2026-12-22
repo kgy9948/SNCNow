@@ -1,5 +1,21 @@
 # 변경 내역
 
+## 1.5.1 (2026-12-22) — 깜빡임 · 끊김 고침 · Flicker fixes
+- **페이지를 바꿀 때 깜빡이던 것 고침**: 예전에는 덜 그려진 화면이 최대 0.1초 동안 조각조각 보였습니다. 이제 다 그린 뒤 한 번에 바뀝니다
+- **창이 사라졌다 나타나지 않음**: 테마 · 언어 · 모니터 배율이 바뀔 때 새 창을 다 그린 뒤 바꿔 끼웁니다. 알림 영역에 있거나 최소화한 창은 저절로 튀어나오지 않고, 다른 프로그램(게임)을 쓰는 중이면 포커스를 가져오지 않으며, 최대화한 창은 그대로 최대화됩니다
+- 게임 전체 화면 전환처럼 배율이 잠깐 바뀔 때 여러 번 다시 그리지 않음 · 같은 페이지를 다시 그려도 보던 자리 유지
+- **알림 영역 아이콘이 없어졌다 생기지 않음**: 탐색기가 다시 시작되거나 화면 배율이 바뀌어도 아이콘을 다시 넣고 (관리자 권한으로 켠 경우 포함), 끝낼 때 남는 유령 아이콘을 지웁니다
+- 창을 열고 닫을 때마다 알림 영역 아이콘을 껐다 켜던 것을 없앰 — '알림 영역에서 계속' 이 켜져 있으면 늘 보입니다
+- 접속 기록 화면: 기록이 몰려 올 때 0.5초에 한 번만 다시 그림
+
+---
+- **No more flicker when switching pages**: half-drawn pages used to show for up to 0.1 s; the new page now appears all at once
+- **The window no longer vanishes and comes back** when the theme, language or monitor scale changes. Hidden or minimized windows stay put, focus is not taken from the app or game you are using, and maximized windows stay maximized
+- Brief scale changes (a game going full screen) no longer redraw the window several times; refreshing a page keeps your scroll position
+- **The notification area icon stays**: it is put back when Explorer restarts or the scale changes (also when running as administrator), and no ghost icon is left after exit
+- The icon is no longer toggled each time the window opens or closes; it stays visible while 'keep running in the notification area' is on
+- Activity page: bursts of events redraw at most once every 0.5 s
+
 ## 1.5.0 — 2026-12-18
 처음 설정 마법사 · UPnP
 - ServerNow · ClientNow (PC) · ServerNow · ClientNow for Android: **처음 설정 마법사** — 처음 켤 때 한 번 몇 단계로 꼭 필요한 것만 정합니다. 모든 단계 '건너뛰기' 가능, [다음] 을 눌러야 그 단계가 적용되어 아무것도 고르지 않으면 동작이 바뀌지 않음. 중간에 닫아도 다시 뜨지 않고, 설정 › **'처음 설정 다시'** 로 언제든 다시 엶 (PC 는 Enter 다음 · Esc 닫기 · Alt+← 이전)

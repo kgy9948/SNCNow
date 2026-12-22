@@ -50,7 +50,7 @@ namespace ServerNow
                         if (!Sys.SetAutoMode(nm, out var err)) { Dialogs.Error(w, err); return false; }
                         Note(I18n.T("로그온할 때") + ": " + I18n.T(Sys.AutoModeLabel(nm)));
                     }
-                    if (tr.Checked != trayOn) { Kit.Set("tray", tr.Checked); Note(I18n.T("알림 영역에서 계속 실행") + ": " + I18n.T(tr.Checked ? "켜짐" : "꺼짐")); }
+                    if (tr.Checked != trayOn) { Kit.Set("tray", tr.Checked); MainForm.SyncTray(); Note(I18n.T("알림 영역에서 계속 실행") + ": " + I18n.T(tr.Checked ? "켜짐" : "꺼짐")); }
                     return true;
                 };
             }

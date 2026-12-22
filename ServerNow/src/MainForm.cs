@@ -32,7 +32,7 @@ namespace ServerNow
             _tick.Tick += (s, e) => { if (Visible) _onTick?.Invoke(); };
             _tick.Start();
             Action ch = () => { if (!IsDisposed && IsHandleCreated) BeginInvoke(new Action(() => { if (Page == "home") _onTick?.Invoke(); })); };
-            Action<Hub.Ev> lg = e => { if (!IsDisposed && IsHandleCreated) BeginInvoke(new Action(() => { if (Page == "activity") RefreshPage(); if (!_demo && Labs.ShouldNotify(e)) NotifyLogin(e); })); };
+            Action<Hub.Ev> lg = e => { if (!IsDisposed && IsHandleCreated) BeginInvoke(new Action(() => { if (Page == "activity") RefreshSoon(); if (!_demo && Labs.ShouldNotify(e)) NotifyLogin(e); })); };
             Servers.Changed += ch; Hub.Logged += lg;
             FormClosed += (s, e) => { Servers.Changed -= ch; Hub.Logged -= lg; _tick.Dispose(); };
             SetupTray();
@@ -54,10 +54,12 @@ namespace ServerNow
 
         // ═══════════ 알림 영역 ═══════════
         static bool TrayOn => Kit.GetBool("tray", true);
+        /// <summary>알림 영역 아이콘은 '계속 실행' 을 켜 두면 늘 보임 (창을 열고 닫을 때마다 사라졌다 생기지 않게)</summary>
+        internal static void SyncTray(bool windowOpen = true) { if (_tray != null && !DevShot.On) _tray.Visible = TrayOn && !_demo || !windowOpen; }
         void SetupTray()
         {
             if (_tray != null) return;
-            _tray = new NotifyIcon { Icon = Icon, Text = "ServerNow", Visible = false };
+            _tray = new NotifyIcon { Icon = Icon, Text = "ServerNow", Visible = false }; NoFlicker.KeepTrayIcon(_tray); SyncTray();
             var m = new ContextMenuStrip { Renderer = new TMenuRenderer() };
             m.Items.Add(I18n.T("열기"), null, (s, e) => ShowMain());
             m.Items.Add(new ToolStripSeparator());
@@ -75,7 +77,7 @@ namespace ServerNow
         static void ShowMain()
         {
             var f = Application.OpenForms.OfType<MainForm>().FirstOrDefault(); if (f == null) return;
-            f.ShowInTaskbar = true; f.Show(); f.WindowState = FormWindowState.Normal; f.Activate(); _tray.Visible = false;
+            f.ShowInTaskbar = true; f.Show(); f.WindowState = FormWindowState.Normal; f.Activate(); SyncTray();
         }
         void ToTray()
         {
@@ -96,7 +98,7 @@ namespace ServerNow
             _tray.ShowBalloonTip(5000, "ServerNow", I18n.F("{0} 님이 접속했습니다 — {1} ({2})", e.User, e.Remote, e.Proto), ToolTipIcon.Info);
             if (was) return;
             var t = new System.Windows.Forms.Timer { Interval = 8000 };
-            t.Tick += (s, a) => { t.Dispose(); if (Application.OpenForms.OfType<MainForm>().Any(f => f.Visible)) _tray.Visible = false; };
+            t.Tick += (s, a) => { t.Dispose(); if (Application.OpenForms.OfType<MainForm>().Any(f => f.Visible)) SyncTray(); };
             t.Start();
         }
         protected override void OnFormClosing(FormClosingEventArgs e)
@@ -768,7 +770,7 @@ namespace ServerNow
                 if (!Sys.SetAutoMode(Sys.AutoModes[auto.SelectedIndex], out var err)) { Dialogs.Error(this, err); auto.SelectedIndex = Math.Max(0, Array.IndexOf(Sys.AutoModes, Sys.AutoMode)); }
             };
             var tr = new TCheck("창을 닫아도 알림 영역에서 서버 계속 실행") { Checked = TrayOn };
-            tr.CheckedChanged += (s, e) => Kit.Set("tray", tr.Checked);
+            tr.CheckedChanged += (s, e) => { Kit.Set("tray", tr.Checked); SyncTray(); };
             var disc = new TCheck("같은 네트워크의 ClientNow 가 이 서버를 찾을 수 있게") { Checked = c.Discovery };
             disc.CheckedChanged += (s, e) => { c.Discovery = disc.Checked; c.Save(); Servers.Apply(); };
             var nm = new TInput(260); nm.Box.Text = c.ServerName;
