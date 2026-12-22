@@ -88,6 +88,7 @@ class MainActivity : ComponentActivity() {
                 MaterialTheme(colorScheme = scheme) { Surface(Modifier.fillMaxSize(), color = p.window) { if (Store.firstRun) FirstRunWizard() else Root() } }
             }
         }
+        NowBoot.play(this, savedInstanceState, when (Store.theme) { "dark" -> true; "light" -> false; else -> NowBoot.systemDark(this) })
     }
 
     override fun onResume() {
@@ -467,6 +468,8 @@ private fun SettingsScreen() {
                         FilterChip(Store.lang == k, { Store.saveLang(k) }, label = { Text(l) })
                     }
                 }
+                var boot by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(NowBoot.wanted(ctx)) }
+                LabToggle(t("앱을 켤 때 부팅 애니메이션 보기", "Play the startup animation when the app opens"), t("화면을 누르면 건너뜁니다", "Tap the screen to skip it"), boot) { boot = it; NowBoot.setWanted(ctx, it) }
                 OutlinedButton({ Store.firstRun = true }, shape = Btn) { Text(t("처음 설정 다시", "Run first-time setup again")) }
             }
         }
