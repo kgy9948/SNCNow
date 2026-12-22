@@ -20,6 +20,8 @@ namespace ClientNow
             {
                 Name = "ClientNow", Repo = "kgy9948/ServerNow", AssetPrefix = "ClientNow", Brand = Color.FromArgb(0x38, 0xBB, 0xFF),
                 DescKo = "파일 전송 (SFTP · FTP · WebDAV · SMB · ServerNow 고속 연결)", DescEn = "File transfer (SFTP, FTP, WebDAV, SMB, fast ServerNow link)",
+                UpdateKo = "전송이 모두 끝난 뒤에 설치합니다. 연결은 끊기고, 저장한 서버 목록은 그대로입니다.",
+                UpdateEn = "This installs only after all transfers finish. Connections close; your saved servers are kept.",
                 NeedsAdmin = false, ExtraThemes = true, Cli = true,
             };
             Transport.Log = Kit.Log;

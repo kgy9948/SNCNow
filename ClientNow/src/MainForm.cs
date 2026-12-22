@@ -65,6 +65,7 @@ namespace ClientNow
 
         protected override void OnLeavePage(string key) { _onTick = null; _refreshLocal = _refreshRemote = _refreshBar = null; }
 
+        public override string UpdateBlock => !_demo && _conns.Any(c => c.Tx.Busy) ? "아직 파일을 전송하는 중입니다. 끝나면 업데이트할 수 있습니다." : null;
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
             if (!Rebuilding && e.CloseReason == CloseReason.UserClosing && _conns.Any(c => c.Tx.Busy) && !_demo)

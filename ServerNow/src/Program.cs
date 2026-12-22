@@ -21,6 +21,8 @@ namespace ServerNow
             {
                 Name = "ServerNow", Repo = "kgy9948/ServerNow", Brand = Color.FromArgb(0x6F, 0x83, 0xB8),
                 DescKo = "파일 서버 (SFTP · SCP · FTP · WebDAV · SMB)", DescEn = "File server (SFTP, SCP, FTP, WebDAV, SMB)",
+                UpdateKo = "설치하는 동안 파일 서버가 멈추고 접속한 기기의 전송이 끊깁니다. 쓰는 사람이 없을 때 하세요. 공유 폴더와 계정은 그대로입니다.",
+                UpdateEn = "The file server stops while this installs and active transfers are cut off, so pick a quiet moment. Shared folders and accounts are kept.",
                 NeedsAdmin = true, ExtraThemes = false, Cli = true,
             };
             Transport.Log = Kit.Log;
