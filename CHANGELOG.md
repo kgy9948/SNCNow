@@ -1,5 +1,15 @@
 # 변경 내역
 
+## 1.7.0 (2026-12-22) — 부팅 애니메이션 · Startup animation
+- **앱을 켤 때 짧은 부팅 애니메이션**: ServerNow 는 서버 두 대가 끼워지고 불이 켜지며, ClientNow 는 노트북이 펴지고 화살표가 내려받습니다. 이어서 로고 자리에서 원이 열리며 바로 앱 화면이 나옵니다 (약 1.5초)
+- **끄기**: 설정 › 화면 의 부팅 애니메이션 항목. 클릭하거나 키를 누르면 그때만 건너뜁니다. Windows 의 애니메이션 효과를 꺼 두었으면 나오지 않습니다
+- **Android 앱**에도 같은 애니메이션과 끄기 스위치 (설정). 화면을 누르면 건너뜁니다
+
+---
+- **A short startup animation**: in ServerNow two server units slide in and light up; in ClientNow a laptop opens and an arrow downloads, then a circle opens from the logo onto the app (about 1.5 s)
+- **Turn it off** with the startup animation switch in Settings › Display. Click or press a key to skip it once. It does not play when animation effects are off in Windows
+- **The Android app** has the same animation and switch (in Settings). Tap the screen to skip it
+
 ## 1.6.0 (2026-12-22) — 앱 안에서 업데이트 · In-app updates
 - **ServerNow · ClientNow 업데이트 창**: 새 버전 확인 → 달라진 점 → 받기 → 설치 → 다시 열기까지 브라우저를 열지 않고 앱 안에서 끝납니다. ServerNow · ClientNow 에 맞는 안내가 나오고, '끝낼 때 설치' 와 '이 버전 건너뛰기' 를 고를 수 있습니다
 - 설치 권한 요청을 취소하면 앱을 끄지 않고 지금 버전을 그대로 씁니다
