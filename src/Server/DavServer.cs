@@ -75,7 +75,8 @@ namespace NowNet
     sealed class DavConn
     {
         readonly Socket _sock; readonly bool _tls;
-        Stream _s; readonly IPEndPoint _ep;
+        // 읽기 · 쓰기 버퍼를 따로: 하나로 쓰면 본문이 아직 버퍼에 남아 있을 때 거절 응답(401 · 403 …)을 못 쓰고 연결이 끊김
+        Stream _s, _in; readonly IPEndPoint _ep;
         IPAddress Ip => Net.Clean(_ep?.Address);
         Hub.Session _sess; string _who;
 
@@ -90,6 +91,7 @@ namespace NowNet
                 ssl.AuthenticateAsServer(Cert.Get(), false, SslProtocols.None, false);
                 _s = ssl;
             }
+            _in = new BufferedStream(_s, 64 * 1024);
             _s = new BufferedStream(_s, 64 * 1024);
             _sock.ReceiveTimeout = 120000;
             try
@@ -117,7 +119,7 @@ namespace NowNet
             var sb = new StringBuilder();
             while (true)
             {
-                int c = _s.ReadByte();
+                int c = _in.ReadByte();
                 if (c < 0) return sb.Length == 0 ? null : sb.ToString();
                 if (c == '\n') return sb.ToString().TrimEnd('\r');
                 if (sb.Length > 16384) throw new IOException("header too long");
@@ -173,12 +175,12 @@ namespace NowNet
                     _bodyLeft = -4;
                     if (_chunkLeft == 0) { while (!string.IsNullOrEmpty(ReadLine())) { } _bodyLeft = -3; return 0; }
                 }
-                int k = _s.Read(b, off, (int)Math.Min(n, _chunkLeft));
+                int k = _in.Read(b, off, (int)Math.Min(n, _chunkLeft));
                 if (k <= 0) throw new IOException("eof");
                 _chunkLeft -= k; return k;
             }
             if (_bodyLeft <= 0) return 0;
-            int r = _s.Read(b, off, (int)Math.Min(n, _bodyLeft));
+            int r = _in.Read(b, off, (int)Math.Min(n, _bodyLeft));
             if (r <= 0) throw new IOException("eof");
             _bodyLeft -= r; return r;
         }

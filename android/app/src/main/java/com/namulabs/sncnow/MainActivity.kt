@@ -28,6 +28,7 @@ import com.namulabs.sncnow.client.Transfers
 import com.namulabs.sncnow.client.TrustDialog
 import com.namulabs.sncnow.server.ServerPrefs
 import com.namulabs.sncnow.server.ServerScreen
+import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
     companion object {
@@ -61,6 +62,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         ServerPrefs.storageTick++   // '모든 파일 접근' 설정에서 돌아오면 다시 봄
+        Updater.resumed(this)       // 설치 허용 화면에서 돌아오면 이어서
         Labs.tick++                 // 배터리 최적화 · 권한 화면에서 돌아오면 다시 봄
     }
 
@@ -94,6 +96,8 @@ private fun Root() {
     EditorLayer()
     TrustDialog()
     ClashDialog()
+    LaunchedEffect(Unit) { delay(1500); Updater.quiet() }   // 하루 한 번 (끌 수 있음)
+    UpdateDialog()
     Ui.toast?.let { msg ->
         AlertDialog(onDismissRequest = { Ui.toast = null }, confirmButton = { TextButton({ Ui.toast = null }) { Text(t("확인", "OK")) } }, text = { Text(msg) })
     }

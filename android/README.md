@@ -31,6 +31,13 @@
 - 사이트 비밀번호는 Android Keystore 키로 암호화합니다. 처음 보는 서버의 지문은 묻고 기억하며, 바뀌면 경고합니다.
 - **한계**: WebDAV 는 이어 올리기가 안 됩니다. SMB 는 공유 이름을 직접 적어야 합니다. 전송 목록은 앱을 강제 종료하면 사라집니다.
 
+## 업데이트
+앱 안에서 끝납니다: 설정 › 일반 › **업데이트 확인** → 달라진 점 → 받기(진행률) → 설치. 앱을 열 때 하루에 한 번만 저절로 확인하고, 끌 수 있습니다.
+- 받은 파일은 크기 · SHA-256(릴리스 정보에 있을 때) · 앱 이름(`com.namulabs.sncnow`) · 서명이 지금 앱과 같은지 확인하고, 하나라도 다르면 지웁니다.
+- 처음 한 번은 Android 가 'SNCNow 의 앱 설치 허용' 을 묻습니다. 이 권한은 자기 업데이트에만 씁니다.
+- 확인하는 곳: `kgy9948.github.io/releases.json` (3시간 안에 만든 것) → GitHub API → 최신 릴리스 주소.
+- **새 버전을 낼 때**: `versionName` 과 `versionCode` 를 함께 올리고, 같은 키로 서명해 `SNCNow-<버전>.apk` 이름으로 올립니다.
+
 ## 예전 앱에서 옮겨 오기
 Android 는 다른 앱의 저장 내용을 읽을 수 없게 막고, 예전 앱에는 내보내기 기능이 없었습니다. 그래서 **ServerNow · ClientNow 의 설정과 사이트는 자동으로 옮겨지지 않습니다.** 처음 설정에서 다시 정해 주세요. 받은 파일은 그대로 남아 있습니다. 예전 ServerNow 를 함께 켜 두면 포트가 겹치니 끄거나 지우세요.
 
@@ -39,6 +46,9 @@ Android 는 다른 앱의 저장 내용을 읽을 수 없게 막고, 예전 앱�
 cd android
 ./gradlew testReleaseUnitTest
 ./gradlew assembleRelease        # app/build/outputs/apk/release/app-release.apk
+# 시험용 (배포하지 말 것)
+./gradlew assembleRelease -PupdateBase=http://10.0.2.2:48611    # 가짜 릴리스 서버로 업데이트 시험
+./gradlew assembleRelease -Pe2e                                 # 실제 서버와 주고받는 시험 (src/e2e)
 ```
 JDK 17 이상과 Android SDK 35 가 필요하고, `local.properties` 의 `sdk.dir` 을 맞춰야 합니다. 코드는 `server` (서버) · `client` (파일 전송) 와, 둘을 잇는 바깥 패키지로 나뉩니다.
 
@@ -53,5 +63,6 @@ JDK 17 이상과 Android SDK 35 가 필요하고, `local.properties` 의 `sdk.di
 - **Server**: web page + WebDAV (8080) and FTP (2121, passive only) with one account, optional read-only guest, local network only by default, brute-force blocking, optional UPnP and start on boot. No TLS: use it on your own network or a VPN.
 - **File transfer**: SFTP, FTP(S), WebDAV, SMB 2/3 and the NOW fast link to SNCNow · ServerNow on a PC; background queue with resume, discovery on UDP 7981. Compatible with ServerNow / ClientNow 1.7.0.
 - **This phone** appears among the sites while the server is on and opens without a password, using a per-process random secret that is kept in memory and accepted from loopback only.
+- **Updates** finish inside the app: check, notes, download, then the system installer. Files are verified by size, SHA-256 when published, package name and signing certificate. The daily check can be turned off.
 - **Moving from the old apps**: Android doesn't let an app read another app's data and the old apps had no export, so settings and sites are not carried over.
 - **Build**: `./gradlew testReleaseUnitTest assembleRelease`. Back up `signing/` and never commit it.

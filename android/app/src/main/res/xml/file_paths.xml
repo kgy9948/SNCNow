@@ -2,4 +2,6 @@
 <!-- 열기 · 공유할 파일은 cacheDir/open 에 받아서 넘긴다 -->
 <paths>
     <cache-path name="open" path="open/" />
+    <!-- 받아 둔 업데이트 (시스템 설치 창에만 넘김) -->
+    <cache-path name="update" path="update/" />
 </paths>

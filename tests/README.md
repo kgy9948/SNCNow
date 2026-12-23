@@ -11,4 +11,6 @@ python tests/flow.py       out work <옛 ServerNow 폴더> <옛 ClientNow 폴더
 python tests/shots.py      out shots                                        # 예시 화면 (라이트 · 다크, 한 · 영)
 dotnet build tests/update -o upd -p:App=<out\SNCNow.exe 전체 경로>              # 업데이트 확인 (가짜 릴리스 JSON). upd 에 portable.txt 를 두고 updatetest.exe 실행
 ```
+Android 와 실제 PC 서버: `./gradlew assembleRelease -Pe2e` 로 만든 시험용 APK 를 에뮬레이터에 넣고 `E2eActivity` 를 부름 (`android/app/src/e2e`). 에뮬레이터에서 이 PC 는 `10.0.2.2`, FTP 의 패시브 포트는 `adb reverse` 로 이어 줌.
+
 옛 ServerNow 는 `Net.Listen` 과 찾기를 127.0.0.1 에만 열도록 고쳐 빌드한 것을 씁니다.

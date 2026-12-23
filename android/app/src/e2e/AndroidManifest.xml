@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 시험용 빌드(-Pe2e)에만 들어감: adb 로 실제 서버와 주고받는 시험을 돌림 -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application><activity android:name="com.namulabs.sncnow.E2eActivity" android:exported="true" /></application>
+</manifest>

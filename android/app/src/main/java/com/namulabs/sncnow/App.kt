@@ -29,6 +29,7 @@ class App : Application() {
         Store.init(this)
         Transfers.init(this)
         Labs.init(this)
+        Updater.init(this)
         Upnp.init(this)
         ThisPhone.provider = PhoneLink
         getSystemService(NotificationManager::class.java)

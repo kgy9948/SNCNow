@@ -49,7 +49,7 @@ class SftpRemote private constructor(private val session: Session, private val s
             catch (e: JSchException) {
                 val m = e.message ?: ""
                 throw when {
-                    m.contains("Auth fail", true) || m.contains("Auth cancel", true) -> Remotes.authFailed()
+                    m.contains("Auth fail", true) || m.contains("Auth cancel", true) || m.contains("authentication failures", true) -> Remotes.authFailed()
                     m.contains("reject HostKey", true) || m.contains("HostKey has been changed", true) ->
                         RemoteException(t("서버 키를 신뢰하지 않아 연결을 멈췄습니다.", "Stopped: the server key was not trusted."), e)
                     e.cause != null -> RemoteException(Remotes.friendly(e.cause!!), e)
@@ -77,12 +77,14 @@ class SftpRemote private constructor(private val session: Session, private val s
     private class Ui(val pw: String) : UserInfo, UIKeyboardInteractive {
         override fun getPassphrase() = pw
         override fun getPassword() = pw
-        override fun promptPassword(message: String?) = pw.isNotEmpty()
+        // 저장한 비밀번호는 JSch 가 이미 한 번 써 봄. 틀린 것을 되풀이해 보내면 서버가 이 휴대폰을 막으므로 다시 묻지 않음
+        override fun promptPassword(message: String?) = false
+        private var asked = false
         override fun promptPassphrase(message: String?) = pw.isNotEmpty()
         override fun promptYesNo(message: String?) = false
         override fun showMessage(message: String?) {}
         override fun promptKeyboardInteractive(destination: String?, name: String?, instruction: String?, prompt: Array<out String>, echo: BooleanArray): Array<String>? =
-            if (pw.isEmpty()) null else Array(prompt.size) { pw }
+            if (pw.isEmpty() || (asked && prompt.isNotEmpty())) null else { if (prompt.isNotEmpty()) asked = true; Array(prompt.size) { pw } }
     }
 
     private inline fun <T> io(f: () -> T): T = try { f() } catch (e: SftpException) {

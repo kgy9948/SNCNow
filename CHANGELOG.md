@@ -12,7 +12,8 @@ ServerNow 1.7.0 과 ClientNow 1.7.0 을 하나로 합쳤습니다. 두 앱의 �
 - **설정 한 페이지, 처음 설정 한 번**: 테마 · 언어 · 업데이트 · 실험실이 한 번씩만 나옵니다. 서버를 쓰지 않으면 서버 단계는 묻지 않습니다
 - **CLI 하나**: `SNCNow server …` 와 `SNCNow ls · get · put …`. 옛 명령을 그대로 쓸 수 있습니다
 - **호환**: 다른 기기의 ServerNow · ClientNow 1.7.0 과 그대로 통합니다
-- **Android 앱**도 하나로: 홈 · 서버 · 파일 전송 · 설정. 휴대폰의 옛 앱 설정은 Android 제한 때문에 가져오지 못합니다
+- **Android 앱**도 하나로: 홈 · 서버 · 파일 전송 · 설정. 업데이트도 앱 안에서 확인하고 받아 설치하며, 받은 파일의 서명까지 확인합니다. 휴대폰의 옛 앱 설정은 Android 제한 때문에 가져오지 못합니다
+- **고친 것** (ServerNow · ClientNow 1.7.0 에 있던 문제): WebDAV 에서 비밀번호가 틀리거나 권한이 없을 때 이유를 알려 주지 않고 연결이 끊기던 것, Android 에서 FTPS 로 올리면 끝부분에서 실패하던 것, Android 에서 SFTP 비밀번호를 한 번 틀리면 여러 번 틀린 것으로 세어 곧 막히던 것
 
 이전 기록은 [ServerNow 저장소](https://github.com/kgy9948/ServerNow/blob/main/CHANGELOG.md)에 있습니다.
 
@@ -28,6 +29,7 @@ ServerNow 1.7.0 and ClientNow 1.7.0 in one app, with every feature of both.
 - **One settings page and one first-run setup**: theme, language, updates and labs appear once. Server steps are skipped if you don't use the server
 - **One command line**: `SNCNow server …` and `SNCNow ls · get · put …`. The old commands still work
 - **Compatible** with ServerNow and ClientNow 1.7.0 on other devices
-- **One Android app** too: Home, Server, File transfer, Settings. Settings from the older phone apps can't be imported because of Android limits
+- **One Android app** too: Home, Server, File transfer, Settings. Updates are checked, downloaded and installed from inside the app, and the file's signature is verified. Settings from the older phone apps can't be imported because of Android limits
+- **Fixed** (problems in ServerNow and ClientNow 1.7.0): WebDAV dropped the connection instead of saying that the password was wrong or access was denied; FTPS uploads from Android failed at the end; one wrong SFTP password on Android counted as several and soon led to a block
 
 Earlier history is in the [ServerNow repository](https://github.com/kgy9948/ServerNow/blob/main/CHANGELOG.md).

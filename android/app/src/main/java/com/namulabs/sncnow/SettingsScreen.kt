@@ -29,7 +29,7 @@ fun SettingsScreen() {
         key(Ui.setSeg) {
             LazyColumn(Modifier.fillMaxSize(), rememberLazyListState(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 when (Ui.setSeg) {
-                    0 -> { item { LookCard() }; item { AboutCard() } }
+                    0 -> { item { LookCard() }; item { UpdateCard() }; item { AboutCard() } }
                     1 -> { item { AccountCard() }; item { PortsCard() }; item { NetworkCard() }; item { StartupCard() } }
                     2 -> { item { DownloadCard() }; item { QueueCard() }; item { TrustedCard() } }
                     else -> item { LabsCard() }
@@ -62,9 +62,8 @@ private fun AboutCard() {
         Title(t("정보", "About"))
         Text("SNCNow for Android " + BuildConfig.VERSION_NAME, color = p.text)
         Sub("NAMU.LABS · MIT License")
-        Sub(t("서버와 파일 전송 말고는 어디에도 접속하지 않습니다.", "Connects nowhere except for serving and transferring your files."))
+        Sub(t("서버 · 파일 전송과 새 버전 확인(끌 수 있음) 말고는 어디에도 접속하지 않습니다.", "Connects nowhere except for serving and transferring your files and checking for new versions (can be turned off)."))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton({ open(ctx, "$REPO/releases") }, shape = Btn) { Text(t("새 버전 보기", "Latest version")) }
             OutlinedButton({ open(ctx, SITE) }, shape = Btn) { Text(t("사이트", "Website")) }
             OutlinedButton({ open(ctx, REPO) }, shape = Btn) { Text("GitHub") }
             OutlinedButton({ open(ctx, "mailto:kgy9948@naver.com?subject=" + Uri.encode("[SNCNow Android " + BuildConfig.VERSION_NAME + "]")) }, shape = Btn) { Text(t("문의 · 버그 신고", "Contact · report a bug")) }

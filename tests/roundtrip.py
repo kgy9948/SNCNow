@@ -33,6 +33,9 @@ def trip(label, cli, d, url):
     for x in os.listdir(d): shutil.rmtree(os.path.join(d, x), True)
     back = os.path.join(work, "back"); shutil.rmtree(back, True); os.makedirs(back); t = time.time()
     try:
+        code, o = run(cli, "ls", url, "-y", "--password", "wrong-pass", ok=None)
+        old_dav = "옛 1.7.0 dav" in label and label.startswith("새")   # 옛 서버는 WebDAV 거절 응답을 못 보내고 끊는 버그가 있음 (SNCNow 에서 고침)
+        if code != 1 or ("로그인 실패" not in o and not old_dav): raise SystemExit("틀린 비밀번호 안내가 아님: " + o)
         run(cli, "put", url, src, "-y", "--password", "test-pass-1")
         up = tree(os.path.join(d, "보낼 것")) == want
         run(cli, "get", url, "/보낼 것", "--to", back, "-y", "--password", "test-pass-1")

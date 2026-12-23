@@ -13,8 +13,11 @@ android {
         applicationId = "com.namulabs.sncnow"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        // 새 버전을 낼 때마다 둘 다 올림 (versionCode 가 그대로면 업데이트가 설치되지 않음)
+        versionCode = (findProperty("testCode") as String?)?.toInt() ?: 1
+        versionName = (findProperty("testVersion") as String?) ?: "1.0.0"
+        // 업데이트 시험에서만: 가짜 릴리스 서버 주소 (배포판은 빈칸 = 실제 주소)
+        buildConfigField("String", "UPDATE_BASE", "\"" + ((findProperty("updateBase") as String?) ?: "") + "\"")
     }
     // 배포 키: android/signing/keystore.properties + release.jks (저장소에 넣지 말 것 · 잃어버리면 업데이트 불가). 없으면 debug 키
     val ksFile = rootProject.file("signing/keystore.properties")
@@ -35,6 +38,8 @@ android {
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
+    // 실제 서버와 주고받는 시험 (-Pe2e). 배포판에는 들어가지 않음
+    if (project.hasProperty("e2e")) sourceSets.getByName("release") { java.srcDir("src/e2e/java"); manifest.srcFile("src/e2e/AndroidManifest.xml") }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

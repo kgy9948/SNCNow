@@ -14,6 +14,7 @@ import java.time.Duration
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import javax.net.ssl.SSLException
 
 /** FTP · FTPS (명시적 AUTH TLS / 암묵적 990) — 패시브, UTF-8, MLSD (없으면 LIST), REST 이어받기 · 이어 올리기 */
 class FtpRemote private constructor(private val c: FTPClient) : Remote {
@@ -24,11 +25,20 @@ class FtpRemote private constructor(private val c: FTPClient) : Remote {
     override val canResumeUpload = true
 
     companion object {
-        fun connect(s: Site): FtpRemote {
+        /**
+         * FTPS 는 TLS 1.2 로 먼저: 1.3 은 서버가 연결 뒤에 세션 표를 더 보내는데, 올리기만 하는 데이터 연결은 그것을 읽지 않고 닫아
+         * 연결이 끊긴 것으로 처리되고(RST) 서버가 받던 끝부분을 잃음. 1.3 만 받는 서버면 기본 설정으로 다시
+         */
+        fun connect(s: Site): FtpRemote = if (s.proto == "ftp") open(s, false) else try { open(s, true) } catch (e: RemoteException) {
+            if (generateSequence<Throwable>(e) { it.cause }.any { it is SSLException && (it.message ?: "").contains("protocol", true) }) open(s, false) else throw e
+        }
+
+        private fun open(s: Site, tls12: Boolean): FtpRemote {
             val mode = when (s.proto) { "ftpes" -> 1; "ftps" -> 2; else -> 0 }
             val c: FTPClient = if (mode == 0) FTPClient() else FTPSClient(mode == 2).apply {
                 val tm = Remotes.TofuTrust("ftps", s.host, s.realPort)
                 trustManager = tm
+                if (tls12) setEnabledProtocols(arrayOf("TLSv1.2"))
                 setHostnameVerifier { h, ses -> tm.verifyHost(h, ses) }
             }
             c.controlEncoding = "UTF-8"
