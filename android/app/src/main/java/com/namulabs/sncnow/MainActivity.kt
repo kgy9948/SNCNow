@@ -1,0 +1,100 @@
+package com.namulabs.sncnow
+
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.graphics.Color as AColor
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.namulabs.sncnow.client.ClashDialog
+import com.namulabs.sncnow.client.EditorLayer
+import com.namulabs.sncnow.client.FilesScreen
+import com.namulabs.sncnow.client.Sessions
+import com.namulabs.sncnow.client.Transfers
+import com.namulabs.sncnow.client.TrustDialog
+import com.namulabs.sncnow.server.ServerPrefs
+import com.namulabs.sncnow.server.ServerScreen
+
+class MainActivity : ComponentActivity() {
+    companion object {
+        const val SERVER = 1
+        const val TRANSFERS = 2
+        private const val EXTRA = "open"
+        /** 알림을 눌렀을 때 열 화면. 요청 번호가 화면마다 달라야 서버 알림과 전송 알림이 섞이지 않음 */
+        fun opener(ctx: Context, where: Int): PendingIntent = PendingIntent.getActivity(ctx, 100 + where,
+            Intent(ctx, MainActivity::class.java).putExtra(EXTRA, where).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    }
+
+    private fun route(i: Intent?) = when (i?.getIntExtra(EXTRA, 0)) { SERVER -> Ui.server(); TRANSFERS -> Ui.files(1); else -> {} }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        if (savedInstanceState == null) route(intent)
+        setContent {
+            val dark = when (AppPrefs.theme) { "dark" -> true; "light" -> false; else -> isSystemInDarkTheme() }
+            DisposableEffect(dark) {
+                val s = SystemBarStyle.auto(AColor.TRANSPARENT, AColor.TRANSPARENT) { dark }
+                enableEdgeToEdge(statusBarStyle = s, navigationBarStyle = s)
+                window.decorView.setBackgroundColor(if (dark) 0xFF111215.toInt() else 0xFFF5F6FA.toInt())
+                onDispose {}
+            }
+            SncTheme(dark) { Surface(Modifier.fillMaxSize(), color = LocalPal.current.window) { if (AppPrefs.firstRun) FirstRunWizard() else Root() } }
+        }
+        NowBoot.play(this, savedInstanceState, when (AppPrefs.theme) { "dark" -> true; "light" -> false; else -> NowBoot.systemDark(this) })
+    }
+
+    override fun onResume() {
+        super.onResume()
+        ServerPrefs.storageTick++   // '모든 파일 접근' 설정에서 돌아오면 다시 봄
+        Labs.tick++                 // 배터리 최적화 · 권한 화면에서 돌아오면 다시 봄
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        route(intent)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Root() {
+    val p = LocalPal.current
+    BackHandler(Ui.tab != Ui.HOME) { Ui.tab = Ui.HOME }
+    // 편집 화면이 덮고 있는 동안 아래 화면은 화면 읽기에서 뺌
+    Column(Modifier.fillMaxSize().imePadding().then(if (Sessions.edit != null) Modifier.clearAndSetSemantics {} else Modifier)) {
+        // 안쪽 화면은 상태 표시줄을 신경 쓰지 않아도 됨
+        Box(Modifier.weight(1f).fillMaxWidth().statusBarsPadding()) {
+            when (Ui.tab) { Ui.HOME -> HomeScreen(); Ui.SERVER -> ServerScreen(); Ui.FILES -> FilesScreen(); else -> SettingsScreen() }
+        }
+        if (!WindowInsets.isImeVisible) NavigationBar(containerColor = p.surface, tonalElevation = 0.dp) {
+            val active = Transfers.activeCount
+            @Composable fun RowScope.item(tab: Int, icon: @Composable () -> Unit, label: String) =
+                NavigationBarItem(Ui.tab == tab, { Ui.tab = tab }, icon = icon, label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) })
+            item(Ui.HOME, { Icon(Icons.Outlined.Home, null) }, t("홈", "Home"))
+            item(Ui.SERVER, { Icon(Icons.Outlined.Dns, null) }, t("서버", "Server"))
+            item(Ui.FILES, { BadgedBox(badge = { if (active > 0) Badge { Text("$active") } }) { Icon(Icons.Outlined.SwapVert, null) } }, t("파일 전송", "Transfer"))
+            item(Ui.SETTINGS, { Icon(Icons.Outlined.Settings, null) }, t("설정", "Settings"))
+        }
+    }
+    EditorLayer()
+    TrustDialog()
+    ClashDialog()
+    Ui.toast?.let { msg ->
+        AlertDialog(onDismissRequest = { Ui.toast = null }, confirmButton = { TextButton({ Ui.toast = null }) { Text(t("확인", "OK")) } }, text = { Text(msg) })
+    }
+}

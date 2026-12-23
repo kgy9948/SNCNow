@@ -5,7 +5,7 @@ out/
 *.user
 .vs/
 
-# Android (android-server/ · android-client/)
+# Android (android/)
 **/build/
 **/.gradle/
 **/.kotlin/
@@ -18,3 +18,9 @@ out/
 *.jks
 *.keystore
 **/keystore.properties
+
+# 시험 결과
+/work/
+/shots/
+/upd/
+__pycache__/
