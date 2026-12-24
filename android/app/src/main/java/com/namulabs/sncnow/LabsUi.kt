@@ -79,12 +79,12 @@ fun LabsCard() {
     Card {
         Title(t("실험실", "Labs"))
         Sub("⚠ " + t("실험 기능은 불안정하거나 예고 없이 바뀌거나 빠질 수 있습니다. 문제가 생기면 끄세요.", "Lab features may be unstable and may change or disappear without notice. Turn them off if something goes wrong."), p.bad)
-        Toggle("🧪 " + t("접속 알림", "Sign-in alerts"), t("누가 로그인하면 알림을 띄웁니다 (같은 주소 · 사용자는 30분에 한 번)", "Shows a notification when someone signs in (once per address and user every 30 minutes)"), Labs.on(Labs.NOTIFY)) { v ->
+        if (Roles.server) Toggle("🧪 " + t("접속 알림", "Sign-in alerts"), t("누가 로그인하면 알림을 띄웁니다 (같은 주소 · 사용자는 30분에 한 번)", "Shows a notification when someone signs in (once per address and user every 30 minutes)"), Labs.on(Labs.NOTIFY)) { v ->
             Labs.setPlain(Labs.NOTIFY, v)
         }
-        Toggle("🧪 " + t("전송 중 Wi-Fi 고성능 유지", "Keep Wi-Fi at full speed during transfers"),
+        if (Roles.client) Toggle("🧪 " + t("전송 중 Wi-Fi 고성능 유지", "Keep Wi-Fi at full speed during transfers"),
             t("전송하는 동안 Wi-Fi 절전 · CPU 잠듦을 막아 화면을 꺼도 속도가 덜 떨어집니다 (배터리를 더 씀)", "Blocks Wi-Fi power saving and CPU sleep while transferring, so speed drops less with the screen off (uses more battery)"), Labs.on(Labs.WIFI)) { Labs.setPlain(Labs.WIFI, it) }
-        Toggle("🧪 " + t("전송이 끝나면 알림", "Notify when transfers finish"),
+        if (Roles.client) Toggle("🧪 " + t("전송이 끝나면 알림", "Notify when transfers finish"),
             t("대기열이 모두 끝나면 완료 · 실패 개수를 알림으로 보여 줍니다", "Shows a notification with the done / failed counts when the queue is finished"), Labs.on(Labs.DONE)) { Labs.setPlain(Labs.DONE, it) }
         val battOn = Labs.on(Labs.BATT)
         Toggle("🧪 ⚠ " + t("배터리 최적화 예외 (시스템)", "Battery optimization exemption (system)"),
@@ -98,7 +98,7 @@ fun LabsCard() {
             TextButton(onClick = { Labs.openBattList(ctx) }) { Text(t("열기", "Open")) }
         }
         val stay = Labs.on(Labs.STAY)
-        Toggle("🧪 ⚠ " + t("충전 중 화면 켜 두기 (시스템)", "Stay awake while charging (system)"),
+        if (Roles.server || stay) Toggle("🧪 ⚠ " + t("충전 중 화면 켜 두기 (시스템)", "Stay awake while charging (system)"),
             t("충전기에 꽂혀 있으면 화면 · Wi-Fi 가 잠들지 않아, 일부 휴대폰이 서버를 멈추거나 끊는 일을 줄입니다", "While plugged in, the screen and Wi-Fi never sleep, so phones that pause or cut off servers do so less") +
                 (Labs.stayBackup()?.let { " · " + t("원래 값 ", "original ") + it } ?: ""), stay) { v ->
             if (v) warn = Labs.STAY

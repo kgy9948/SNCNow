@@ -1,5 +1,25 @@
 # 변경 내역
 
+## 1.1.0 (2026-12-24)
+- **처음 켤 때 무엇으로 쓸지 고릅니다** (PC · Android): 클라이언트로 쓰기 · 서버로 쓰기 · 둘 다. 이어지는 단계도 고른 쪽 것만 나옵니다. 고르지 않고 건너뛰면 둘 다 쓰고, 서버는 켜지지 않습니다
+- **설정 맨 위에 스위치 두 개**: '서버 기능' 과 '클라이언트 기능' 을 언제든 끄고 켭니다. 하나만 쓰면 메뉴도 그쪽 화면만 남고 바로 그 화면으로 열립니다. 둘 중 하나는 켜 두어야 합니다
+- **서버 기능을 끄면 정말로 멈춥니다**: 접속한 기기가 있으면 먼저 묻고, 서버 · 찾기 응답 · 공유기에 연 포트를 닫습니다. PC 는 로그온 자동 실행과 방화벽 허용(이 앱이 만든 것만)도 치우며 그때만 관리자 확인을 받습니다. Android 는 서비스와 부팅 시작이 꺼집니다. 끄는 도중 앱이 꺼져도 서버가 되살아나지 않습니다
+- **클라이언트 기능을 끄면**: 전송 중일 때는 끝난 뒤에 끌지, 바로 멈출지 고릅니다
+- **설정은 지워지지 않습니다**: 다시 켜면 사용자 · 폴더 · 포트 · 사이트 · 자동 실행이 전에 쓰던 그대로 돌아옵니다
+- **CLI**: `sncnow role [client | server | both] [--json]`. 꺼 둔 쪽의 명령은 이유와 켜는 방법을 알려 줍니다. `server serve` 와 로그온 자동 실행도 이 설정을 따릅니다
+- **1.0.0 을 쓰고 있었다면** 묻지 않고 둘 다 켜진 그대로입니다. ServerNow 나 ClientNow 의 설정을 처음 가져오는 PC 는 쓰던 앱에 맞춥니다
+- 'Windows 공유' 로 내준 폴더는 Windows 가 맡고 있어, 서버 기능을 꺼도 그대로 공유됩니다
+
+---
+- **Choose what you use it for on the first start** (PC and Android): as client, as server, or both. The next steps only cover your choice. Skipping uses both, without turning the server on
+- **Two switches at the top of Settings**: turn "Server features" and "Client features" off or on any time. With only one side on, the menu shows only its pages and the app opens right there. At least one has to stay on
+- **Turning the server features off really stops them**: it asks first if devices are connected, then stops the server, discovery replies and router ports. On PC it also removes the start at sign-in and the firewall rule (only those made by this app), asking for administrator rights only then. On Android the service and start on boot are turned off. If the app is killed halfway, the server does not come back
+- **Turning the client features off**: if files are being transferred, choose between finishing first and stopping now
+- **Settings are never deleted**: turning a side on again brings back users, folders, ports, sites and autostart as they were
+- **Command line**: `sncnow role [client | server | both] [--json]`. Commands of a disabled side say why and how to turn it on. `server serve` and the start at sign-in follow this setting too
+- **Updating from 1.0.0** asks nothing and keeps both sides on. A PC that imports ServerNow or ClientNow settings for the first time is set to match the app you were using
+- Folders shared under "Windows sharing" are handled by Windows and stay shared even with the server features off
+
 ## 1.0.0 (2026-12-23) — 첫 버전 · First release
 ServerNow 1.7.0 과 ClientNow 1.7.0 을 하나로 합쳤습니다. 두 앱의 기능은 모두 들어 있습니다.
 

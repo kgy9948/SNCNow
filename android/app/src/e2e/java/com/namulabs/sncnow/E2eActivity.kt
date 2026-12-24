@@ -19,7 +19,19 @@ class E2eActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val urls = (intent.getStringExtra("urls") ?: "").split(','); val pw = intent.getStringExtra("pw") ?: ""; val root = intent.getStringExtra("root") ?: ""
+        // 쓸 기능 시험: --es crash SERVER|CLIENT = 저장만 하고 멈추기 전에 갑자기 죽음, --es job url = 느린 서버의 첫 폴더를 받기 시작
+        intent.getStringExtra("crash")?.let { Roles.save(Role.valueOf(it)); android.os.Process.killProcess(android.os.Process.myPid()) }
         thread(isDaemon = true) { while (true) { Trust.pending?.let { Log.i("E2E", "TRUST ${it.host} ${it.fp}"); it.answer(true) }; Thread.sleep(100) } }
+        intent.getStringExtra("job")?.let { j ->
+            thread {
+                val u = Uri.parse(j); val site = Site(name = "느린 곳", proto = u.scheme!!, host = u.host!!, port = u.port, user = u.userInfo ?: "", passEnc = Crypto.encrypt(pw))
+                com.namulabs.sncnow.client.Store.saveSite(site)
+                val items = Remotes.connect(site).use { r -> r.list("/").take(1) }
+                com.namulabs.sncnow.client.Transfers.download(site, "/", items, com.namulabs.sncnow.client.FileDir(File(getExternalFilesDir(null), "job").apply { deleteRecursively(); mkdirs() }))
+                Log.i("E2E", "JOB started"); finish()
+            }
+            return
+        }
         thread { urls.forEach { one(Uri.parse(it), pw, root) }; Log.i("E2E", "DONE") }
     }
 

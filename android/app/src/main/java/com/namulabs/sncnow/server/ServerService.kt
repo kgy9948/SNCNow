@@ -2,6 +2,7 @@
 package com.namulabs.sncnow.server
 
 import com.namulabs.sncnow.MainActivity
+import com.namulabs.sncnow.Roles
 import com.namulabs.sncnow.t
 import android.app.Notification
 import android.app.PendingIntent
@@ -25,7 +26,7 @@ class ServerService : Service() {
         private const val ACT_STOP = "com.namulabs.sncnow.STOP"
         private const val ACT_RELOAD = "com.namulabs.sncnow.RELOAD"
 
-        fun start(ctx: Context) = runCatching { ctx.startForegroundService(Intent(ctx, ServerService::class.java)) }
+        fun start(ctx: Context) = if (!Roles.server) Result.success(null) else runCatching { ctx.startForegroundService(Intent(ctx, ServerService::class.java)) }
             .onFailure { Hub.log("error", t("서비스를 시작하지 못함: ", "Could not start the service: ") + it.message) }
         fun reload(ctx: Context) = runCatching { ctx.startForegroundService(Intent(ctx, ServerService::class.java).setAction(ACT_RELOAD)) }
         fun stop(ctx: Context) {
@@ -46,7 +47,9 @@ class ServerService : Service() {
             worker.execute { Servers.stop(); Upnp.sync(); main.post { releaseLocks(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() } }
             return START_NOT_STICKY
         }
+        if (intent == null && !Roles.server) { stopSelf(); return START_NOT_STICKY }   // 앱이 죽었다가 되살아났는데 그 사이 서버 기능을 껐음
         goForeground()
+        if (!Roles.server) { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(); return START_NOT_STICKY }
         val c = Hub.cfg
         if (!c.hasPassword && !c.guest) {
             Hub.log("error", t("비밀번호를 먼저 정하세요 (설정 › 계정)", "Set a password first (Settings › Account)"))
@@ -54,7 +57,7 @@ class ServerService : Service() {
         }
         val root = Storage.effectiveRoot(this)
         worker.execute {
-            Servers.start(root)
+            if (Roles.server) Servers.start(root)
             Upnp.sync()   // UPnP 를 켰으면 공유기 포트를 열거나 (포트가 바뀌었으면) 다시 엶
             main.post {
                 if (!Hub.running) { releaseLocks(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
@@ -118,7 +121,7 @@ class ServerService : Service() {
 /** 부팅하면 자동 시작 (설정에서 켰을 때만) */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
-        if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
+        if (intent.action != Intent.ACTION_BOOT_COMPLETED || !Roles.server) return
         val c = Hub.cfg
         if (c.bootStart && (c.hasPassword || c.guest)) ServerService.start(ctx)
     }

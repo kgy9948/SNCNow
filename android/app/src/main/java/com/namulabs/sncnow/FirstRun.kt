@@ -1,7 +1,7 @@
-// 첫 실행 설정 (7단계): 모양 → 공유 폴더 · 계정 → 서버 · 네트워크 → 파일 전송 → 다른 기기 찾기 → 실험실 → 끝
+// 첫 실행 설정: 무엇으로 쓸지 → 모양 → 공유 폴더 · 계정 → 서버 · 네트워크 → 파일 전송 → 다른 기기 찾기 → 실험실 → 끝
 //   처음 켤 때(firstRunDone 이 없을 때) 한 번 보이고, 보이는 순간 '본 것' 으로 저장 (중간에 닫아도). 설정 › '처음 설정 다시' 로 다시 엶.
 //   단계마다 고친 값은 이 화면에만 들고 있다가 '다음' 을 누를 때 저장 · '건너뛰기' 는 그 단계를 바꾸지 않고 넘어감
-//   → 아무것도 고르지 않으면 앱 동작이 바뀌지 않음. 서버만 · 파일 전송만 쓸 사람은 다른 쪽 단계를 건너뛰면 됨.
+//   → 아무것도 고르지 않으면 앱 동작이 바뀌지 않음. 고른 기능의 단계만 보임. 고르지 않고 건너뛰면 둘 다 (서버는 켜지 않음).
 package com.namulabs.sncnow
 
 import android.Manifest
@@ -16,7 +16,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Dns
+import androidx.compose.material.icons.outlined.DoneAll
+import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material.icons.outlined.Computer
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material3.*
@@ -30,6 +34,14 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.namulabs.sncnow.RoleCore.ACCOUNT
+import com.namulabs.sncnow.RoleCore.DONE
+import com.namulabs.sncnow.RoleCore.FILES
+import com.namulabs.sncnow.RoleCore.FIND
+import com.namulabs.sncnow.RoleCore.LABS
+import com.namulabs.sncnow.RoleCore.LOOK
+import com.namulabs.sncnow.RoleCore.NET
+import com.namulabs.sncnow.RoleCore.ROLE
 import com.namulabs.sncnow.client.Clash
 import com.namulabs.sncnow.client.Discover
 import com.namulabs.sncnow.client.Locals
@@ -47,8 +59,7 @@ import com.namulabs.sncnow.server.rememberAllFiles
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private const val LOOK = 0; private const val ACCOUNT = 1; private const val NET = 2; private const val FILES = 3; private const val FIND = 4; private const val LABS = 5; private const val DONE = 6
-private val STEPS get() = listOf(t("모양", "Appearance"), t("공유 폴더 · 계정", "Shared folder & account"), t("서버 · 네트워크", "Servers & network"), t("파일 전송", "File transfer"),
+private val STEPS get() = listOf(t("무엇으로 쓸까요?", "What will you use it for?"), t("모양", "Appearance"), t("공유 폴더 · 계정", "Shared folder & account"), t("서버 · 네트워크", "Servers & network"), t("파일 전송", "File transfer"),
     t("다른 기기 찾기", "Find other devices"), t("실험실", "Labs"), t("끝", "All set"))
 
 /** 단계마다 고치는 값 (처음 값 = 지금 설정) */
@@ -82,14 +93,26 @@ fun FirstRunWizard() {
     var busy by remember { mutableStateOf(false) }
     val done = remember { mutableStateListOf<String>() }   // 끝 단계 요약
     LaunchedEffect(Unit) { AppPrefs.markFirstRunSeen() }
-    fun close() { AppPrefs.firstRun = false }
+    var sel by rememberSaveable { mutableStateOf(if (Roles.asking) null else Roles.now.name) }   // 처음에는 아무것도 골라 두지 않음
+    fun close() { Roles.asked(); AppPrefs.firstRun = false; Ui.start() }
     fun go(n: Int) { err = null; if (n in STEPS.indices) step = n }
-    BackHandler { if (step > 0) go(step - 1) else close() }
+    // 쓰는 기능의 단계만
+    val steps = RoleCore.steps(Roles.now)
+    fun fwd(from: Int = step) = go(RoleCore.steps(Roles.now).firstOrNull { it > from } ?: DONE)
+    fun back() = go(RoleCore.steps(Roles.now).lastOrNull { it < step } ?: ROLE)
+    BackHandler { if (step > 0) back() else close() }
 
     fun next() {
         err = null
         val c = ServerPrefs.ui
         when (step) {
+            ROLE -> {
+                val r = sel?.let { Role.valueOf(it) }
+                if (r == null) { err = t("하나를 고르거나 '건너뛰기' 를 누르세요.", "Choose one or tap Skip."); return }
+                val first = Roles.asking; val was = Roles.now
+                Roles.request(ctx, r) { Roles.asked(); if (first || r != was) { done.removeAll { it in roleNames() }; done.add(roleName(r)) }; fwd(ROLE) }
+                return
+            }
             LOOK -> {
                 if (d.theme != AppPrefs.theme) { AppPrefs.saveTheme(d.theme); done.add(t("테마", "Theme")) }
                 if (d.lang != AppPrefs.lang) { AppPrefs.saveLang(d.lang); done.add(t("언어", "Language")) }
@@ -111,7 +134,7 @@ fun FirstRunWizard() {
                         done.add(t("공유 폴더 · 권한", "Shared folder & access"))
                     }
                     d.reset(NET)   // 손님 접속이 '같은 네트워크에서만' 을 켰을 수 있음
-                    go(NET)
+                    fwd(ACCOUNT)
                 }
                 if (d.pw.isEmpty()) { rest(); return }
                 busy = true
@@ -148,23 +171,25 @@ fun FirstRunWizard() {
             }
             DONE -> { close(); return }
         }
-        go(step + 1)
+        fwd()
     }
-    fun skip() { if (step in LOOK..FILES) d.reset(step); go(step + 1) }
+    fun skip() { if (step in LOOK..FILES) d.reset(step); if (step == ROLE) { Roles.asked(); sel = Roles.now.name }; fwd() }
 
+    Roles.Dialogs()
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
         // ── 머리: n / N 단계 · 제목 · 진행 ──
         Column(Modifier.padding(start = 20.dp, end = 8.dp, top = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(t("${step + 1} / ${STEPS.size} 단계", "Step ${step + 1} of ${STEPS.size}"), fontSize = 13.sp, color = p.sub, modifier = Modifier.weight(1f))
+                Text((steps.indexOf(step) + 1).let { n -> t("$n / ${steps.size} 단계", "Step $n of ${steps.size}") }, fontSize = 13.sp, color = p.sub, modifier = Modifier.weight(1f))
                 IconButton(onClick = { close() }) { Icon(Icons.Outlined.Close, t("닫기", "Close"), tint = p.sub) }
             }
             Text(STEPS[step], fontSize = 26.sp, fontWeight = FontWeight.Bold, color = p.text)
             Spacer(Modifier.height(10.dp))
-            LinearProgressIndicator(progress = { (step + 1f) / STEPS.size }, Modifier.fillMaxWidth().padding(end = 12.dp))
+            LinearProgressIndicator(progress = { (steps.indexOf(step) + 1f) / steps.size }, Modifier.fillMaxWidth().padding(end = 12.dp))
         }
         key(step) { Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             when (step) {
+                ROLE -> StepRole(sel) { sel = it; err = null }
                 LOOK -> StepLook(d)
                 ACCOUNT -> StepAccount(d)
                 NET -> StepNet(d)
@@ -179,7 +204,7 @@ fun FirstRunWizard() {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (step < STEPS.size - 1) TextButton(onClick = { skip() }, enabled = !busy) { Text(t("건너뛰기", "Skip")) }
             Spacer(Modifier.weight(1f))
-            if (step > 0) OutlinedButton(onClick = { go(step - 1) }, enabled = !busy, shape = Btn) { Text(t("이전", "Back")) }
+            if (step > 0) OutlinedButton(onClick = { back() }, enabled = !busy, shape = Btn) { Text(t("이전", "Back")) }
             Button(onClick = { next() }, enabled = !busy, shape = Btn) {
                 Text(when { busy -> t("저장 중…", "Saving…"); step == STEPS.size - 1 -> t("시작하기", "Get started"); else -> t("다음", "Next") })
             }
@@ -187,10 +212,35 @@ fun FirstRunWizard() {
     }
 }
 
+private fun roleName(r: Role) = when (r) { Role.CLIENT -> t("클라이언트로 쓰기", "Use as client"); Role.SERVER -> t("서버로 쓰기", "Use as server"); Role.BOTH -> t("둘 다 쓰기", "Use both") }
+private fun roleNames() = Role.entries.map(::roleName)
+
+@Composable
+private fun StepRole(sel: String?, pick: (String) -> Unit) {
+    val p = LocalPal.current
+    Sub(t("고른 쪽의 화면과 설정만 보입니다. 나중에 설정 맨 위에서 바꿀 수 있습니다.", "Only the screens and settings for your choice are shown. You can change it later at the top of Settings."))
+    listOf(
+        Triple(Role.CLIENT, Icons.Outlined.SwapVert, t("PC · NAS · 다른 서버에 접속해 파일을 주고받습니다.", "Connect to PCs, NAS and other servers to exchange files.")),
+        Triple(Role.SERVER, Icons.Outlined.Dns, t("다른 기기가 이 휴대폰의 폴더에 접속해 파일을 가져가고 올립니다.", "Other devices connect to this phone's folder to download and upload files.")),
+        Triple(Role.BOTH, Icons.Outlined.DoneAll, t("이 휴대폰의 폴더도 내주고, 다른 서버에도 접속합니다.", "Share this phone's folder and connect to other servers too.")),
+    ).forEach { (r, icon, what) ->
+        val on = sel == r.name
+        Surface(shape = CardShape, color = p.surface, border = BorderStroke(if (on) 2.dp else 1.dp, if (on) p.accent else p.border),
+            modifier = Modifier.fillMaxWidth().selectable(on, role = androidx.compose.ui.semantics.Role.RadioButton) { pick(r.name) }) {
+            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                IconTile(icon, if (on) p.accent else p.sub)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) { Title(roleName(r)); Sub(what) }
+                RadioButton(on, null)
+            }
+        }
+    }
+    Sub(t("건너뛰면 둘 다 쓰고, 서버는 켜지 않습니다.", "Skipping uses both, without turning the server on."))
+}
+
 @Composable
 private fun StepLook(d: Draft) {
-    Sub(t("SNCNow 는 두 가지를 합니다. 이 휴대폰의 폴더를 같은 네트워크의 PC · 기기에 내주고(서버), PC · NAS · 다른 서버와 파일을 주고받습니다(파일 전송). 꼭 필요한 것만 몇 단계로 정합니다 — 어느 단계든 건너뛸 수 있고, 나중에 설정에서 언제든 바꿀 수 있습니다.",
-        "SNCNow does two things: it shares a folder of this phone with PCs and devices on your network (server), and it exchanges files with PCs, NAS boxes and other servers (file transfer). Let's set the essentials in a few steps — skip any step, and change anything later in Settings."))
+    Sub(t("꼭 필요한 것만 몇 단계로 정합니다 — 어느 단계든 건너뛸 수 있고, 나중에 설정에서 언제든 바꿀 수 있습니다.",
+        "Let's set the essentials in a few steps — skip any step, and change anything later in Settings."))
     Card {
         Title(t("테마", "Theme"))
         Chips(themeOptions(), d.theme) { d.theme = it }
@@ -210,7 +260,7 @@ private fun StepAccount(d: Draft) {
     val allFiles = rememberAllFiles()
     val internal = Storage.internal().path
     val cur = if (d.root.isEmpty()) (if (all) internal else app.path) else d.root
-    Sub(t("이 휴대폰을 서버로 쓸 때만 필요합니다. 파일 전송만 쓰려면 건너뛰세요.", "Only needed to use this phone as a server. Skip it if you just want to transfer files."))
+    if (Roles.client) Sub(t("이 휴대폰을 서버로 쓸 때만 필요합니다. 파일 전송만 쓰려면 건너뛰세요.", "Only needed to use this phone as a server. Skip it if you just want to transfer files."))
     Card {
         Title(t("공유 폴더", "Shared folder"))
         Chips(buildList {
@@ -381,14 +431,18 @@ private fun StepDone(done: List<String>) {
         Title(t("준비됐습니다", "You're all set"))
         if (done.isNotEmpty()) Sub(t("바꾼 것: ", "Changed: ") + done.distinct().joinToString(", "), p.good)
         else Sub(t("바꾼 것이 없습니다 — 지금 설정 그대로 씁니다.", "Nothing changed — your current settings stay as they are."))
-        Sub(t("공유 폴더: ", "Shared folder: ") + Storage.label(ctx, Storage.effectiveRoot(ctx)) + (if (c.readOnly) t(" · 읽기 전용", " · read-only") else ""))
-        Sub(t("계정: ", "Account: ") + (if (c.hasPassword) c.user else t("아직 비밀번호 없음 — 서버를 켜기 전에 설정에서 정하세요", "no password yet — set one in Settings before starting")),
+        if (Roles.server) Sub(t("공유 폴더: ", "Shared folder: ") + Storage.label(ctx, Storage.effectiveRoot(ctx)) + (if (c.readOnly) t(" · 읽기 전용", " · read-only") else ""))
+        if (Roles.server) Sub(t("계정: ", "Account: ") + (if (c.hasPassword) c.user else t("아직 비밀번호 없음 — 서버를 켜기 전에 설정에서 정하세요", "no password yet — set one in Settings before starting")),
             if (c.hasPassword || c.guest) null else p.warn)
-        Sub(t("서버: ", "Servers: ") + listOfNotNull(if (c.dav) t("웹 · WebDAV :", "Web/WebDAV :") + c.davPort else null, if (c.ftp) "FTP :" + c.ftpPort else null).ifEmpty { listOf(t("모두 꺼짐", "all off")) }.joinToString(" · "))
-        Sub(t("네트워크: ", "Network: ") + (if (c.lanOnly) t("같은 네트워크에서만", "local network only") else t("모든 네트워크", "any network")) + (if (c.upnp) " · UPnP" else "") +
+        if (Roles.server) Sub(t("서버: ", "Servers: ") + listOfNotNull(if (c.dav) t("웹 · WebDAV :", "Web/WebDAV :") + c.davPort else null, if (c.ftp) "FTP :" + c.ftpPort else null).ifEmpty { listOf(t("모두 꺼짐", "all off")) }.joinToString(" · "))
+        if (Roles.server) Sub(t("네트워크: ", "Network: ") + (if (c.lanOnly) t("같은 네트워크에서만", "local network only") else t("모든 네트워크", "any network")) + (if (c.upnp) " · UPnP" else "") +
             (if (c.bootStart) t(" · 부팅 때 자동 시작", " · starts on boot") else ""))
-        Sub(t("받을 곳: ", "Download folder: ") + Locals.label(ctx) + t(" · 저장한 사이트 ${Store.sites.size}개", " · ${Store.sites.size} saved sites"))
-        Sub(t("'홈' 에서 서버를 켜고 끄거나, 저장한 곳에 바로 연결합니다. 설정에서 언제든 바꿀 수 있고, 설정 › 일반 › '처음 설정 다시' 로 이 화면을 다시 열 수 있습니다.",
+        if (Roles.client) Sub(t("받을 곳: ", "Download folder: ") + Locals.label(ctx) + t(" · 저장한 사이트 ${Store.sites.size}개", " · ${Store.sites.size} saved sites"))
+        if (Roles.now == Role.SERVER) Sub(t("'서버' 탭에서 서버를 켜고 끕니다. 설정에서 언제든 바꿀 수 있고, 설정 › 일반 › '처음 설정 다시' 로 이 화면을 다시 열 수 있습니다.",
+            "Turn the server on or off on the Server tab. Change anything in Settings any time; Settings › General › 'Run first-time setup again' reopens this."))
+        else if (Roles.now == Role.CLIENT) Sub(t("'파일' 탭에서 사이트를 추가해 연결합니다. 설정에서 언제든 바꿀 수 있고, 설정 › 일반 › '처음 설정 다시' 로 이 화면을 다시 열 수 있습니다.",
+            "Add a site on the Files tab and connect. Change anything in Settings any time; Settings › General › 'Run first-time setup again' reopens this."))
+        else Sub(t("'홈' 에서 서버를 켜고 끄거나, 저장한 곳에 바로 연결합니다. 설정에서 언제든 바꿀 수 있고, 설정 › 일반 › '처음 설정 다시' 로 이 화면을 다시 열 수 있습니다.",
             "Turn the server on or off and connect to saved sites from Home. Change anything in Settings any time; Settings › General › 'Run first-time setup again' reopens this."))
     }
 }

@@ -3,8 +3,6 @@
 package com.namulabs.sncnow
 
 import android.app.Application
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.compose.runtime.getValue
@@ -18,7 +16,6 @@ import com.namulabs.sncnow.client.Transfers
 import com.namulabs.sncnow.server.Hub
 import com.namulabs.sncnow.server.LocalLink
 import com.namulabs.sncnow.server.ServerPrefs
-import com.namulabs.sncnow.server.ServerService
 import com.namulabs.sncnow.server.Upnp
 
 class App : Application() {
@@ -26,17 +23,14 @@ class App : Application() {
         super.onCreate()
         AppPrefs.init(this)
         ServerPrefs.init(this)
+        Roles.init(this)          // 서버 알림 채널 · 부팅 수신기도 여기서 (서버를 쓸 때만)
         Store.init(this)
         Transfers.init(this)
         Labs.init(this)
         Updater.init(this)
         Upnp.init(this)
         ThisPhone.provider = PhoneLink
-        getSystemService(NotificationManager::class.java)
-            .createNotificationChannel(NotificationChannel(ServerService.CHANNEL, t("서버 실행 중", "Server running"), NotificationManager.IMPORTANCE_LOW).apply {
-                description = t("서버가 켜져 있는 동안 주소를 보여 줍니다", "Shows the address while the server is running")
-                setShowBadge(false)
-            })
+        Ui.start()
     }
 }
 
@@ -86,7 +80,12 @@ object Ui {
     var setSeg by mutableIntStateOf(0)        // 0 일반 · 1 서버 · 2 파일 전송 · 3 실험실
     var toast by mutableStateOf<String?>(null)
 
-    fun server(seg: Int = 0) { serverSeg = seg; tab = SERVER }
-    fun files(seg: Int = 0) { filesSeg = seg; tab = FILES }
-    fun settings(seg: Int = 0) { setSeg = seg; tab = SETTINGS }
+    // 꺼 둔 기능의 화면으로는 가지 않음 (남아 있던 알림을 눌렀을 때 등)
+    fun server(seg: Int = 0) { if (Roles.server) { serverSeg = seg; tab = SERVER } }
+    fun files(seg: Int = 0) { if (Roles.client) { filesSeg = seg; tab = FILES } }
+    fun settings(seg: Int = 0) { setSeg = if (seg in RoleCore.settings(Roles.now)) seg else 0; tab = SETTINGS }
+    /** 쓰는 기능의 첫 화면 */
+    fun start() = go(RoleCore.tabs(Roles.now).first())
+    fun go(x: Tab) { tab = x.screen; if (x.seg >= 0) { if (x.screen == SERVER) serverSeg = x.seg else filesSeg = x.seg } }
+    fun at(x: Tab) = tab == x.screen && (x.seg < 0 || x.seg == if (x.screen == SERVER) serverSeg else filesSeg)
 }

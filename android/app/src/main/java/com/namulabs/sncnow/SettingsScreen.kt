@@ -25,11 +25,12 @@ const val REPO = "https://github.com/kgy9948/SNCNow"
 fun SettingsScreen() {
     Column(Modifier.fillMaxSize()) {
         Header(t("설정", "Settings"), t("바뀐 내용은 바로 저장됩니다", "Changes are saved right away"))
-        Segments(listOf(t("일반", "General"), t("서버", "Server"), t("파일 전송", "Transfer"), t("실험실", "Labs")), Ui.setSeg) { Ui.setSeg = it }
+        val segs = RoleCore.settings(Roles.now)
+        Segments(segs.map { when (it) { 0 -> t("일반", "General"); 1 -> t("서버", "Server"); 2 -> t("파일 전송", "Transfer"); else -> t("실험실", "Labs") } }, segs.indexOf(Ui.setSeg)) { Ui.setSeg = segs[it] }
         key(Ui.setSeg) {
             LazyColumn(Modifier.fillMaxSize(), rememberLazyListState(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 when (Ui.setSeg) {
-                    0 -> { item { LookCard() }; item { UpdateCard() }; item { AboutCard() } }
+                    0 -> { item { RolesCard() }; item { LookCard() }; item { UpdateCard() }; item { AboutCard() } }
                     1 -> { item { AccountCard() }; item { PortsCard() }; item { NetworkCard() }; item { StartupCard() } }
                     2 -> { item { DownloadCard() }; item { QueueCard() }; item { TrustedCard() } }
                     else -> item { LabsCard() }

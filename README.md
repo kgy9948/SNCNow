@@ -6,12 +6,18 @@
 
 - **서버**: 켜면 다른 기기가 이 PC 의 폴더에 SFTP · SCP · FTP(S) · WebDAV · 웹 · NOW 고속 연결 · Windows 공유(SMB)로 접속합니다
 - **파일 전송**: 다른 서버에 SFTP · FTP(S) · WebDAV · SMB · NOW 고속 연결로 접속해 파일을 주고받습니다
-- 둘 중 하나만 써도 됩니다. 서버는 처음에 꺼져 있고, 켜야만 밖에서 보입니다
+- 둘 중 하나만 써도 됩니다. 처음 켤 때 **클라이언트 · 서버 · 둘 다** 중에서 고르고, 고른 쪽의 화면만 보입니다. 서버는 처음에 꺼져 있고, 켜야만 밖에서 보입니다
 
 ## 시작하기
 1. [설치 파일](../../releases/latest)을 받아 실행합니다 (설치 없이 쓰려면 Portable.zip).
-2. ServerNow · ClientNow 를 쓰고 있었다면 처음 설정의 첫 단계에서 설정을 가져옵니다. 복사만 하고 옛 앱의 파일은 바꾸지 않습니다.
+2. 무엇으로 쓸지 고릅니다. ServerNow · ClientNow 를 쓰고 있었다면 묻는 대신 설정을 가져와 쓰던 앱에 맞춥니다. 복사만 하고 옛 앱의 파일은 바꾸지 않습니다.
 3. 폴더를 내주려면 **서버 켜기** → 사용자와 폴더를 정합니다. 다른 서버에 접속하려면 **새 연결** 또는 **네트워크에서 찾기**.
+
+## 쓸 기능 고르기
+설정 맨 위의 **서버 기능** · **클라이언트 기능** 스위치로 언제든 바꿉니다. 둘 중 하나는 켜 두어야 합니다.
+- **서버 기능을 끄면**: 서버와 찾기 응답이 멈추고, 공유기에 연 포트 · 로그온 자동 실행 · 방화벽 허용(이 앱이 만든 것만)을 치웁니다. 접속한 기기가 있으면 먼저 묻고, 관리자 확인은 치울 것이 있을 때만 받습니다. 'Windows 공유' 로 내준 폴더는 Windows 가 맡고 있어 그대로 공유됩니다
+- **클라이언트 기능을 끄면**: 열린 연결을 끊습니다. 전송 중이면 끝난 뒤에 끌지 멈출지 고릅니다
+- 사용자 · 폴더 · 포트 · 사이트는 지워지지 않습니다. 다시 켜면 자동 실행까지 전에 쓰던 그대로 돌아옵니다
 
 ## 서버
 - 사용자마다 보이는 폴더 · 읽기 전용 / 읽기 · 쓰기 · 사용 기한 · 속도 · 연결 수. SFTP 는 공개 키 로그인도 됩니다
@@ -57,6 +63,7 @@ SNCNow put STUDIO-PC D:\Projects --to /Work --resume
 SNCNow ls this-pc                                 # 이 PC 의 서버 ("이 PC" 도 됨)
 SNCNow sites add NAS "\\nas\media" · discover · trust list
 
+SNCNow role [client | server | both] [--json]     # 이 PC 에서 쓸 기능 보기 · 고르기
 SNCNow import [--server 폴더] [--client 폴더]      # 옛 ServerNow · ClientNow 설정 복사
 SNCNow lab list · lab on|off <이름> · lab revert-all
 공통: --json  -q  -y
@@ -72,6 +79,7 @@ SNCNow lab list · lab on|off <이름> · lab revert-all
 | `SNCNow autostart status` | 종료 코드 0 = 켜짐, 1 = 꺼짐 (`--json` 가능) |
 | `SNCNow nowlink pair --json` | 따로 설치한 ClientNow 에 넘길 접속 정보 |
 | `SNCNow sites import nowlink.json` | 접속 정보 넣기. 자기 자신의 것이면 이미 '이 PC' 가 있으므로 사이트를 더 만들지 않음 |
+| `SNCNow role --json` | `role` (client · server · both) 와 아직 치우거나 되돌리지 못한 것 `pending`. 꺼 둔 쪽의 명령은 종료 코드 1 과 이유 (`--json` 이면 `error` · `message` · `fix`) |
 | `SNCNow sites has-local` | 종료 코드 0 = 이 PC 의 서버가 사이트로 있음 |
 
 ## 옛 앱과 함께 쓰기
@@ -100,6 +108,7 @@ SNCNow combines ServerNow (file server) and ClientNow (file transfer) in one Win
 - **Server**: one user list for SFTP/SCP, FTP/FTPS, WebDAV, a web page and the NOW fast link, plus Windows (SMB) share management. It is off until you turn it on, accepts only your own network by default, and keeps serving from the notification area while it is on.
 - **File transfer**: two panes or one, tabs, a queue with resume, saved sites, and discovery of SNCNow and ServerNow on your network over SFTP, FTP/FTPS, WebDAV, SMB and NOW.
 - While the server is on, **This PC** appears among the sites by itself, with no pairing.
+- **Choose what you use**: as client, as server, or both, on the first start and with two switches at the top of Settings. The side you turn off disappears and really stops (server, discovery, router ports, autostart and this app's firewall rule). Settings are kept and come back when you turn it on. Command line: `SNCNow role client | server | both`. Folders shared under Windows sharing stay shared.
 - The first launch can copy settings from ServerNow and ClientNow. The older apps' files are never changed.
 - It stays compatible with ServerNow and ClientNow 1.7.0 on other devices.
 - Command line: `SNCNow server <old ServerNow command>` and `SNCNow <old ClientNow command>`. Run `SNCNow help`.

@@ -45,6 +45,7 @@ import com.namulabs.sncnow.Sub
 import com.namulabs.sncnow.Title
 import com.namulabs.sncnow.Ui
 import com.namulabs.sncnow.rememberTick
+import com.namulabs.sncnow.Roles
 import com.namulabs.sncnow.t
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
@@ -61,13 +62,14 @@ object Sessions {
     var discover by mutableStateOf(false)
 
     fun connect(s: Site) {
-        if (connecting != null) return
+        if (connecting != null || !Roles.client) return
         browser?.let { if (it.site.copy(last = 0) == s.copy(last = 0)) { Ui.files(0); return } }
         connecting = s.id
         scope.launch {
             val br = Browser(s)
             val err = br.start()
             connecting = null
+            if (!Roles.client) { br.close(); return@launch }   // 연결하는 사이에 클라이언트 기능을 껐음
             if (err != null) { Ui.toast = s.title() + "\n\n" + err; return@launch }
             browser?.close()
             browser = br
@@ -76,6 +78,8 @@ object Sessions {
         }
     }
     fun leave() { browser?.close(); browser = null }
+    /** 클라이언트 기능을 끌 때: 연결 · 열린 창을 모두 닫음 (저장한 사이트는 그대로) */
+    fun shut() { leave(); edit = null; discover = false }
     /** 추가 · 찾기 창은 열린 서버가 있어도 그 위에 뜨므로 끊지 않음 */
     fun add() { Ui.files(0); edit = Site(name = "") to true }
     fun find() { Ui.files(0); discover = true }
@@ -87,7 +91,8 @@ fun FilesScreen() {
     val active = Transfers.activeCount
     Column(Modifier.fillMaxSize()) {
         if (b == null || Ui.filesSeg == 1) Header(t("파일 전송", "File transfer"), t("PC · NAS · 다른 휴대폰과 파일을 주고받습니다", "Exchange files with PCs, NAS boxes and other phones"))
-        Segments(listOf(if (b != null) b.site.title() else t("사이트", "Sites"), t("전송 목록", "Queue") + (if (active > 0) " ($active)" else "")), Ui.filesSeg) { Ui.filesSeg = it }
+        else if (!Roles.server) Header(b.site.title())
+        if (Roles.server) Segments(listOf(if (b != null) b.site.title() else t("사이트", "Sites"), t("전송 목록", "Queue") + (if (active > 0) " ($active)" else "")), Ui.filesSeg) { Ui.filesSeg = it }   // 클라이언트만 쓰면 아래쪽 탭이 대신함
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
                 Ui.filesSeg == 1 -> TransfersScreen()

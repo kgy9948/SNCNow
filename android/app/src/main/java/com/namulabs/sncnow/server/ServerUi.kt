@@ -55,6 +55,7 @@ import com.namulabs.sncnow.Title
 import com.namulabs.sncnow.Toggle
 import com.namulabs.sncnow.Ui
 import com.namulabs.sncnow.rememberTick
+import com.namulabs.sncnow.Roles
 import com.namulabs.sncnow.t
 import java.io.File
 import java.text.DateFormat
@@ -64,7 +65,7 @@ import java.util.Date
 fun ServerScreen() {
     Column(Modifier.fillMaxSize()) {
         Header(t("서버", "Server"), t("이 휴대폰의 폴더를 같은 네트워크의 PC · 기기에 내줍니다", "Share a folder of this phone with PCs and devices on your network"))
-        Segments(listOf(t("상태", "Status"), t("공유 폴더", "Shared folder")), Ui.serverSeg) { Ui.serverSeg = it }
+        if (Roles.client) Segments(listOf(t("상태", "Status"), t("공유 폴더", "Shared folder")), Ui.serverSeg) { Ui.serverSeg = it }   // 서버만 쓰면 아래쪽 탭이 대신함
         if (Ui.serverSeg == 0) StatusScreen() else FolderScreen()
     }
 }

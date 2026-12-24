@@ -13,7 +13,7 @@
 | 파일 전송 | 사이트 · 폴더 둘러보기 / 전송 목록 |
 | 설정 | 일반 · 서버 · 파일 전송 · 실험실 |
 
-서버만, 또는 파일 전송만 써도 됩니다.
+처음 켤 때 **클라이언트 · 서버 · 둘 다** 중에서 고르고, 설정 맨 위의 **서버 기능** · **클라이언트 기능** 스위치로 언제든 바꿉니다 (하나는 켜 두어야 함). 하나만 쓰면 탭이 그쪽에 맞게 바뀝니다: 서버 · 공유 폴더 · 설정, 또는 파일 · 전송 목록 · 설정. 서버 기능을 끄면 서비스 · 알림 · 부팅 시작 · 공유기에 연 포트가 모두 멈춥니다. 계정과 사이트는 지워지지 않습니다.
 
 ## 서버
 - **웹 · WebDAV (HTTP, 기본 8080)**: 브라우저, Windows 탐색기의 '네트워크 위치 추가', rclone. Basic + Digest 로그인, 이어받기, 여러 파일 올리기, 폴더를 ZIP 으로 받기.
@@ -58,7 +58,7 @@ JDK 17 이상과 Android SDK 35 가 필요하고, `local.properties` 의 `sdk.di
 
 # English
 
-**Use this phone as a file server, and exchange files with PCs, NAS boxes and other servers.** SNCNow merges the former ServerNow and ClientNow Android apps; either half works on its own.
+**Use this phone as a file server, and exchange files with PCs, NAS boxes and other servers.** SNCNow merges the former ServerNow and ClientNow Android apps; choose client, server or both on the first start, or with two switches at the top of Settings. A side that is off disappears and really stops; its settings are kept.
 
 - **Server**: web page + WebDAV (8080) and FTP (2121, passive only) with one account, optional read-only guest, local network only by default, brute-force blocking, optional UPnP and start on boot. No TLS: use it on your own network or a VPN.
 - **File transfer**: SFTP, FTP(S), WebDAV, SMB 2/3 and the NOW fast link to SNCNow · ServerNow on a PC; background queue with resume, discovery on UDP 7981. Compatible with ServerNow / ClientNow 1.7.0.

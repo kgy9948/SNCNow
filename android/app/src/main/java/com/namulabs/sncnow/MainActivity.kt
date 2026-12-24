@@ -76,7 +76,8 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun Root() {
     val p = LocalPal.current
-    BackHandler(Ui.tab != Ui.HOME) { Ui.tab = Ui.HOME }
+    val tabs = RoleCore.tabs(Roles.now)
+    BackHandler(!Ui.at(tabs.first())) { Ui.start() }
     // 편집 화면이 덮고 있는 동안 아래 화면은 화면 읽기에서 뺌
     Column(Modifier.fillMaxSize().imePadding().then(if (Sessions.edit != null) Modifier.clearAndSetSemantics {} else Modifier)) {
         // 안쪽 화면은 상태 표시줄을 신경 쓰지 않아도 됨
@@ -85,14 +86,22 @@ private fun Root() {
         }
         if (!WindowInsets.isImeVisible) NavigationBar(containerColor = p.surface, tonalElevation = 0.dp) {
             val active = Transfers.activeCount
-            @Composable fun RowScope.item(tab: Int, icon: @Composable () -> Unit, label: String) =
-                NavigationBarItem(Ui.tab == tab, { Ui.tab = tab }, icon = icon, label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) })
-            item(Ui.HOME, { Icon(Icons.Outlined.Home, null) }, t("홈", "Home"))
-            item(Ui.SERVER, { Icon(Icons.Outlined.Dns, null) }, t("서버", "Server"))
-            item(Ui.FILES, { BadgedBox(badge = { if (active > 0) Badge { Text("$active") } }) { Icon(Icons.Outlined.SwapVert, null) } }, t("파일 전송", "Transfer"))
-            item(Ui.SETTINGS, { Icon(Icons.Outlined.Settings, null) }, t("설정", "Settings"))
+            tabs.forEach { x ->
+                val (icon, label) = when (x) {
+                    Tab(Ui.HOME) -> Icons.Outlined.Home to t("홈", "Home")
+                    Tab(Ui.SERVER), Tab(Ui.SERVER, 0) -> Icons.Outlined.Dns to t("서버", "Server")
+                    Tab(Ui.SERVER, 1) -> Icons.Outlined.FolderShared to t("공유 폴더", "Shared folder")
+                    Tab(Ui.FILES) -> Icons.Outlined.SwapVert to t("파일 전송", "Transfer")
+                    Tab(Ui.FILES, 0) -> Icons.Outlined.Folder to t("파일", "Files")
+                    Tab(Ui.FILES, 1) -> Icons.Outlined.SwapVert to t("전송 목록", "Queue")
+                    else -> Icons.Outlined.Settings to t("설정", "Settings")
+                }
+                val count = if (x.screen == Ui.FILES && x.seg != 0) active else 0
+                NavigationBarItem(Ui.at(x), { Ui.go(x) }, icon = { BadgedBox(badge = { if (count > 0) Badge { Text("$count") } }) { Icon(icon, null) } }, label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) })
+            }
         }
     }
+    Roles.Dialogs()
     EditorLayer()
     TrustDialog()
     ClashDialog()
