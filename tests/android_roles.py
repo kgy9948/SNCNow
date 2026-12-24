@@ -26,7 +26,7 @@ def tap(t, last=False, dy=0):
         time.sleep(.7)
     print("     없음: " + t, [s[:18] for s, _ in L][:16]); return False
 def shot(n): time.sleep(.6); open(os.path.join(out, n + ".png"), "wb").write(adb("exec-out", "screencap", "-p"))
-def until(f, t=15):
+def until(f, t=50):
     e = time.time() + t
     while time.time() < e:
         if f(): return True
