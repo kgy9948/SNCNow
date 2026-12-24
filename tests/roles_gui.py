@@ -31,7 +31,8 @@ def until(f, t=12):
         if f(): return True
         time.sleep(.25)
     return False
-def req(exe, r): open(os.path.dirname(exe) + "/data/open.req", "w").write(r); time.sleep(1.1)
+def req(exe, r):
+    f = os.path.dirname(exe) + "/data/open.req"; open(f, "w").write(r); until(lambda: not os.path.exists(f), 6); time.sleep(1.3)
 def shot(a, n): time.sleep(.4); a.shot(a.tops()[0], os.path.join(work, n + ".png"))
 def up(p):
     try: socket.create_connection(("127.0.0.1", p), 1).close(); return True
@@ -41,7 +42,8 @@ def wizard(n, server=None, **k):
     if server: json.dump(server, open(os.path.dirname(x) + "/data/server.json", "w")); json.dump(dict(server=True, client=True, ask=True), open(os.path.dirname(x) + "/data/role.json", "w"))
     a = start(x); until(lambda: len(a.tops()) == 2); time.sleep(.6)
     return x, a
-def nxt(a, t="다음"): a.btn(t); time.sleep(.7)
+def nxt(a, t="다음"):
+    was = wz(a); a.btn(t); until(lambda: a.tops() and wz(a) != was, 5); time.sleep(.9)
 share = os.path.join(work, "g_share"); os.makedirs(share, exist_ok=True); open(share + "/hello.txt", "w").write("hi")
 
 if "1" in parts:
@@ -64,7 +66,7 @@ if "1" in parts:
 if "2" in parts:
     # 서버로 시작 (평소와 다른 포트)
     x, a = wizard("g2", dict(sftpPort=44310, ftpPort=44311, davPort=44312, nowPort=44313, webPort=44314, discovery=False), theme="dark"); shot(a, "first-ko-dark"); a.btn("서버로 쓰기"); nxt(a); nxt(a, "건너뛰기"); t = text(a); ck("서버 단계 (켜기)", "서버 켜기" in t and "로그온할 때" in t, t)
-    shot(a, "power-server"); nxt(a); ck("골라 둔 대로 서버가 켜지고 폴더 단계로", until(lambda: up(44310)) and "보이는 폴더" in text(a), text(a)); s = ""
+    shot(a, "power-server"); nxt(a); ck("골라 둔 대로 서버가 켜지고 폴더 단계로", until(lambda: up(44310) and "보이는 폴더" in text(a)), text(a)); s = ""
     for _ in range(8):
         if "시작하기" in text(a): break
         nxt(a, "건너뛰기"); s += wz(a)
@@ -83,7 +85,7 @@ if "2" in parts:
 if "3" in parts:
     # 1.0.0 사용자 + 접속 중인 기기 + 자동 실행 · 방화벽
     x = fresh("g3", **{"firstrun.done": True}); ports(x, 44410, share); run(x, "server", "on"); os.remove(os.path.dirname(x) + "/data/role.json"); sim(task=x, firewall=x)
-    a = start(x); ck("업데이트한 사용자: 묻지 않고 둘 다", len(a.tops()) == 1 and "서버 자세히" in text(a) and until(lambda: up(44410)), text(a))
+    a = start(x); ck("업데이트한 사용자: 묻지 않고 둘 다", len(a.tops()) == 1 and until(lambda: "서버 자세히" in text(a) and up(44410)), text(a))
     k = ftplib.FTP(); k.connect("127.0.0.1", 44411, 8); k.login("me", "pass-123"); time.sleep(.5)
     req(x, "page:settings"); shot(a, "settings-both"); a.click(a.find("서버 기능"), 12); ck("접속한 기기가 있으면 물음", until(lambda: "지금 1개 기기가 접속해 있습니다" in text(a)), text(a)); shot(a, "ask-connected")
     a.btn("취소"); ck("취소하면 그대로", role(x)["server"] and up(44410)); s = win(); s["uac"] = "deny"; sim(**s)

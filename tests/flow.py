@@ -22,9 +22,13 @@ json.dump({"sftpPort": 43010, "ftpPort": 43011, "davPort": 43012, "nowPort": 430
 a = start(N); time.sleep(1.5); ck("처음 켜면 마법사", len(a.tops()) == 2, len(a.tops()))
 wz = a.tops()[0]; a.shot(wz, work + "/wizard1.png"); t = text(a)
 ck("서버는 처음에 꺼져 있음", run(N, "server", "status", "--json")[1].find('"on":false') > 0)
-def nxt(): a.btn("다음"); time.sleep(.6)
+def wait(f, t=8):
+    e = time.time() + t
+    while time.time() < e and not f(): time.sleep(.2)
+def nxt():
+    was = text(a); a.btn("다음"); wait(lambda: text(a) != was, 5); time.sleep(.6)
 if "쓰던 설정 가져오기" in t: a.btn("건너뛰기"); time.sleep(.5)
-ck("모양 단계", "모양" in text(a)); nxt(); ck("서버 단계", "이 PC 를 파일 서버로 쓰기" in text(a), text(a))
+ck("모양 단계", "모양" in text(a)); nxt(); wait(lambda: "이 PC 를 파일 서버로 쓰기" in text(a)); ck("서버 단계", "이 PC 를 파일 서버로 쓰기" in text(a), text(a))
 nxt(); ck("서버를 안 켜면 폴더 · 포트 단계를 건너뜀", "두 창은 왼쪽에 내 PC" in text(a), text(a)); a.btn("이전"); time.sleep(.5)
 a.btn("이 PC 를 파일 서버로 쓰기", nth=0) if False else a.click(a.find("이 PC 를 파일 서버로 쓰기"), 12); nxt(); ck("서버를 켜면 사용자 단계", "보이는 폴더" in text(a), text(a)); a.shot(a.tops()[0], work + "/wizard3.png")
 ck("서버 켜짐 (127.0.0.1)", run(N, "ls", "this-pc")[1].find("사용자가 없습니다") >= 0, run(N, "ls", "this-pc"))
@@ -46,7 +50,7 @@ S = fresh("f_old", osrv, "ServerNow.exe"); ports = dict(sftp=43110, ftp=43111, d
 run(S, "user", "add", "old", "--password", "pass-123", "--path", share); [run(S, "set", k + "-port", str(v)) for k, v in ports.items()]; run(S, "set", "discovery", "off")
 M = fresh("f2", new, "SNCNow.exe", **{"firstrun.done": True}); run(M, "import", "--server", os.path.dirname(S), "-y"); json.dump(dict(json.load(open(os.path.dirname(M) + "/data/settings.json", encoding="utf-8")), theme="light", lang="ko"), open(os.path.dirname(M) + "/data/settings.json", "w"))
 o = subprocess.Popen([S, "serve"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(3)
-b = start(M); time.sleep(2); t = text(b); ck("옛 ServerNow 와 포트가 겹치면 쉬운 말로 물음", "ServerNow 끄고 이어받기" in t, t); b.shot(b.tops()[0], work + "/conflict.png")
+b = start(M); wait(lambda: "ServerNow 끄고 이어받기" in text(b), 15); t = text(b); ck("옛 ServerNow 와 포트가 겹치면 쉬운 말로 물음", "ServerNow 끄고 이어받기" in t, t); b.shot(b.tops()[0], work + "/conflict.png")
 b.btn("다른 포트로"); time.sleep(2); t = text(b); ck("다른 포트로 옮김", "포트를 바꿨습니다" in t, t); b.shot(b.tops()[0], work + "/moved.png"); b.btn("확인"); time.sleep(1)
 st = json.loads(run(M, "status", "--json")[1]); ck("새 포트로 켜짐 · 옛 것은 그대로", st["sftpPort"] != 43110 and st["running"] and o.poll() is None and run(M, "ls", "this-pc")[0] == 0, st)
 o.kill(); b.p.kill()

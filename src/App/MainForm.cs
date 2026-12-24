@@ -61,6 +61,7 @@ namespace SNCNow
                 _ticks++;
                 if (!_demo && _ticks % 3 == 0) Labs.Tick(this, _conns.Any(c => c.Tx.Busy));   // 숨어 있어도 (전송 중 잠자기 막기 · 끝나면 알림)
                 if (_offWhenIdle && !_conns.Any(c => c.Tx.Busy)) { _offWhenIdle = false; if (Roles.Client && Roles.Server) SwitchRoles(this, true, false); else RolesChanged(); return; }
+                if (!_demo && !_offWhenIdle && _roles != Roles.Name) { RolesChanged(); return; }   // 창을 다시 만드는 사이에 또 바뀐 것도 놓치지 않게
                 if (!Visible) return;
                 _onTick?.Invoke();
                 if (_ticks % 3 == 0) _onSecond?.Invoke();
@@ -69,7 +70,7 @@ namespace SNCNow
             Action ch = () => { if (!IsDisposed && IsHandleCreated) BeginInvoke(new Action(() => { if (Page == "home" || Page == "server") _onSecond?.Invoke(); SyncTray(Visible); })); };
             Action<Hub.Ev> lg = e => { if (!IsDisposed && IsHandleCreated) BeginInvoke(new Action(() => { if (Page == "activity") RefreshSoon(); if (!_demo && Labs.ShouldNotify(e)) NotifyLogin(e); })); };
             Servers.Changed += ch; Hub.Logged += lg;
-            Action rc = () => Ui(() => Cur?.RolesChanged());
+            Action rc = () => { if (!IsDisposed && IsHandleCreated) BeginInvoke(new Action(RolesChanged)); };
             Roles.Changed += rc;
             FormClosed += (s, e) => { Roles.Changed -= rc; Servers.Changed -= ch; Hub.Logged -= lg; _tick.Dispose(); };
             SetupTray();
@@ -108,7 +109,8 @@ namespace SNCNow
         void OpenSetup()
         {
             Setup.EditSite = (o, st) => EditSite(st, true);
-            FirstRun.Run(this, Setup.Steps);
+            _inSetup = true;
+            try { FirstRun.Run(this, Setup.Steps); } finally { _inSetup = false; }
             Roles.Asked();   // 고르지 않고 건너뛰었으면 둘 다 (서버는 켜지 않음)
             var d = Kit.Get("local.dir", _local);
             if (Directory.Exists(d)) _local = d;
@@ -415,6 +417,7 @@ namespace SNCNow
         }
 
         // ═══════════ 쓸 기능 (서버 · 클라이언트) ═══════════
+        bool _inSetup;
         readonly string _roles;          // 이 창의 메뉴를 만든 기능
         internal static bool OffWhenIdle => _offWhenIdle;
         static bool _offWhenIdle;        // 전송이 끝나면 클라이언트 기능을 끔
@@ -485,7 +488,7 @@ namespace SNCNow
         /// <summary>쓰는 기능이 바뀜 (이 창 · 명령줄): 메뉴를 새로 만듦. 명령줄에서 껐는데 전송 중이면 끝날 때까지 기다림</summary>
         void RolesChanged()
         {
-            if (_demo || IsDisposed || Rebuilding) return;
+            if (_demo || IsDisposed || Rebuilding || _inSetup) return;   // 마법사가 열려 있으면 끝난 뒤에
             if (!Roles.Client)
             {
                 if (_conns.Any(c => c.Tx.Busy)) { _offWhenIdle = true; Banner(I18n.T("클라이언트 기능을 껐습니다. 지금 전송이 끝나면 이 화면도 닫힙니다.")); return; }
