@@ -75,11 +75,12 @@ namespace SNCNow
             FormClosed += (s, e) => { Roles.Changed -= rc; Servers.Changed -= ch; Hub.Logged -= lg; _tick.Dispose(); };
             SetupTray();
             if (!_demo && _watch == null) _watch = Program.Watch();
-            Instance.Listen(r => Ui(() => Cur?.OpenRequest(r)));
+            Instance.Listen(r => { if (r != "tray") _asked = true; if (!_ready) { if (r != "tray") _early = r; return; } Ui(() => Cur?.OpenRequest(r)); });
             Shown += (s, e) =>
             {
                 AutoStart.Check(this);
-                if (StartInTray) { StartInTray = false; BeginInvoke(new Action(ToTray)); return; }
+                if (!_ready) { _ready = true; var er = _early; _early = null; if (er != null) BeginInvoke(new Action(() => OpenRequest(er))); }   // 창을 만드는 사이에 온 일
+                if (StartInTray) { StartInTray = false; BeginInvoke(new Action(() => { if (!_asked) ToTray(); })); return; }   // 그사이 사용자가 또 켰으면 창을 그대로 둠
                 Warn();
                 if (_note != null) { var n = _note; _note = null; Banner(n, ("닫기", () => Banner(null), false)); }
                 else if (!_demo && Roles.Pending) FinishRoles();
@@ -96,6 +97,7 @@ namespace SNCNow
 
         protected override void OnLeavePage(string key) { _onTick = _onSecond = null; _refreshLocal = _refreshRemote = _refreshBar = null; }
 
+        static volatile bool _asked, _ready; static volatile string _early;
         /// <summary>다시 실행했을 때 넘어온 일: "" = 창 열기, "page:이름", "url:주소", "tray" = 아무것도 안 함</summary>
         void OpenRequest(string r)
         {

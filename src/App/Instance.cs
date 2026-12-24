@@ -41,6 +41,7 @@ namespace SNCNow
                     catch { return; }
             };
             _w.Created += h; _w.Changed += h; _w.EnableRaisingEvents = true;
+            if (File.Exists(ReqPath)) ThreadPool.QueueUserWorkItem(_ => h(null, null));   // 창을 만드는 사이에 온 것
         }
     }
 }
