@@ -179,6 +179,9 @@ namespace NowNet
                 Apply = SmbApply, Revert = SmbRevert,
                 Warn = "Windows 시스템 설정을 바꿉니다 (관리자 권한 필요).\n\n바꾸는 것:\n• SMB 클라이언트 설정 EnableBandwidthThrottling → False (Set-SmbClientConfiguration)\n  = HKLM\\SYSTEM\\CurrentControlSet\\Services\\LanmanWorkstation\\Parameters 의 DisableBandwidthThrottling (DWORD) → 1\n\n생길 수 있는 문제:\n• 느린 회선에서 큰 SMB 복사를 하는 동안 같은 PC 의 다른 네트워크 작업(통화 · 게임 등)이 느려질 수 있음\n• 이 PC 의 모든 SMB 연결(탐색기 · 네트워크 드라이브 포함)에 적용됨\n\n되돌리기: 이 항목을 끄거나 '실험실 › 모두 되돌리기' 를 누르면 바꾸기 전 값(없던 값이면 지움)으로 정확히 돌아갑니다. SNCNow 를 제거할 때도 자동으로 되돌립니다." },
         };
+        static readonly string[] ServerOnly = { "decoy", "bigbuf", "hash", "hidehidden", "notify" }, ClientOnly = { "done", "smbthrottle" };
+        /// <summary>쓰는 기능의 항목만 (Windows 설정을 바꿔 둔 것은 되돌릴 수 있게 늘 보임)</summary>
+        public static IEnumerable<Item> Shown => All.Where(x => Roles.Server && Roles.Client || !(Roles.Server ? ClientOnly : ServerOnly).Contains(x.Key) || x.Sys && On(x.Key));
         public static bool On(string key)
         {
             var it = All.FirstOrDefault(x => x.Key == key);

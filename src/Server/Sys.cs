@@ -26,31 +26,58 @@ namespace NowNet
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run", RunName = "SNCNow";
         public static readonly string[] AutoModes = { "off", "task", "uac" };
         public static string AutoModeLabel(string m) => m == "task" ? "조용히 실행 — 서비스처럼, UAC 창 없음 (권장)" : m == "uac" ? "알림 — 로그온할 때 UAC 창으로 확인" : "자동으로 실행하지 않음";
-        public static bool TaskExists => Kit.Run("schtasks.exe", "/Query /TN \"" + Task + "\"", out _, 15000) == 0;
-        static bool RunExists { get { try { using (var k = Registry.CurrentUser.OpenSubKey(RunKey)) return k?.GetValue(RunName) is string s && s.IndexOf(GuiExe, StringComparison.OrdinalIgnoreCase) >= 0; } catch { return false; } } }
+        public static bool TaskExists => Ext("schtasks.exe", "/Query /TN \"" + Task + "\"", out _, 15000) == 0;
+        static bool RunExists { get { if (SimSys.On) return SimSys.Get("run").Length > 0; try { using (var k = Registry.CurrentUser.OpenSubKey(RunKey)) return k?.GetValue(RunName) is string s && s.IndexOf(GuiExe, StringComparison.OrdinalIgnoreCase) >= 0; } catch { return false; } } }
         public static string AutoMode => TaskExists ? "task" : RunExists ? "uac" : "off";
         public static bool AutoStart => AutoMode != "off";
         public static bool SetAutoStart(bool on, out string err) => SetAutoMode(on ? "task" : "off", out err);
 
+        /// <summary>작업 스케줄러 · 방화벽 명령은 모두 여기로 (시험에서는 가짜 Windows 로)</summary>
+        static int Ext(string file, string args, out string o, int ms) => SimSys.On ? SimSys.Run(file, args, out o) : Kit.Run(file, args, out o, ms);
+        /// <summary>관리자 권한으로 돌고 있음</summary>
+        public static bool Elevated => SimSys.On ? SimSys.Elevated : Kit.IsAdmin;
+
+        // ───── 이 exe 가 만든 것만 (서버 기능을 끌 때 치움): 다른 폴더에 있는 SNCNow 의 것은 건드리지 않음 ─────
+        /// <summary>명령 출력에 이 exe 경로가 있나. 콘솔 글자표 때문에 한글이 깨질 수 있어 영문 · 숫자 부분만 비교</summary>
+        internal static bool Mentions(string output, string exe)
+        {
+            string A(string x) => System.Text.RegularExpressions.Regex.Replace(x ?? "", @"[^\x21-\x7E]+", "").ToLowerInvariant();
+            return A((output ?? "").Replace("&amp;", "&")).Contains(A(exe));
+        }
+        public static bool MyTask => Ext("schtasks.exe", "/Query /TN \"" + Task + "\" /XML", out var o, 15000) == 0 && Mentions(o, GuiExe);
+        public static bool MyFirewall => Ext("netsh.exe", "advfirewall firewall show rule name=\"" + Rule + "\" verbose", out var o, 15000) == 0 && Mentions(o, GuiExe);
+        public static string MyAutoMode => MyTask ? "task" : RunExists ? "uac" : "off";
+        public static void RemoveMyFirewall() { Ext("netsh.exe", "advfirewall firewall delete rule name=\"" + Rule + "\" program=\"" + GuiExe + "\"", out _, 15000); Kit.Set("fw.done", null); }
+        /// <summary>로그온할 때 UAC 창으로 확인하는 자동 실행 (HKCU, 관리자 권한 필요 없음)</summary>
+        public static void SetRun(bool on)
+        {
+            if (on == RunExists) return;
+            if (SimSys.On) { SimSys.Set("run", on ? GuiExe : ""); return; }
+            using (var k = Registry.CurrentUser.CreateSubKey(RunKey)) if (on) k.SetValue(RunName, "\"" + GuiExe + "\" --tray"); else k.DeleteValue(RunName, false);
+        }
+        public static bool SetTask(bool on, out string err)
+        {
+            int c = on ? Ext("schtasks.exe", "/Create /F /TN \"" + Task + "\" /SC ONLOGON /RL HIGHEST /DELAY 0000:20 /TR \"\\\"" + GuiExe + "\\\" --tray\"", out var o, 20000)
+                : Ext("schtasks.exe", "/Delete /F /TN \"" + Task + "\"", out o, 20000);
+            err = c == 0 ? null : (o ?? "").Trim();
+            return c == 0;
+        }
+
         /// <summary>자동 실행 방식 바꾸기. 작업 스케줄러는 관리자 권한 필요 (ServerNow 창 · 관리자 터미널)</summary>
         public static bool SetAutoMode(string mode, out string err)
         {
-            err = null; string o;
+            err = null;
             // 창은 보통 권한으로 돌므로 작업 스케줄러를 만들고 지울 때만 관리자 확인(UAC)을 받음
-            if (!Kit.IsAdmin && (mode == "task" || TaskExists)) return Admin.Run("autostart " + (mode == "task" ? "quiet" : mode), out err);
+            if (!Elevated && (mode == "task" || TaskExists)) return Admin.Run("autostart " + (mode == "task" ? "quiet" : mode), out err);
             try
             {
-                using (var k = Registry.CurrentUser.CreateSubKey(RunKey))
+                if (SimSys.On) SimSys.Set("run", mode == "uac" ? GuiExe : "");
+                else using (var k = Registry.CurrentUser.CreateSubKey(RunKey))
                     if (mode == "uac") k.SetValue(RunName, "\"" + GuiExe + "\" --tray"); else k.DeleteValue(RunName, false);
             }
             catch (Exception ex) { err = ex.Message; return false; }
-            bool want = mode == "task", has = TaskExists;
-            if (want == has) return true;
-            int c = want
-                ? Kit.Run("schtasks.exe", "/Create /F /TN \"" + Task + "\" /SC ONLOGON /RL HIGHEST /DELAY 0000:20 /TR \"\\\"" + GuiExe + "\\\" --tray\"", out o, 20000)
-                : Kit.Run("schtasks.exe", "/Delete /F /TN \"" + Task + "\"", out o, 20000);
-            if (c != 0) err = (o ?? "").Trim();
-            return c == 0;
+            bool want = mode == "task";
+            return want == TaskExists || SetTask(want, out err);
         }
 
         // ───── 방화벽: 이 exe 의 들어오는 연결 허용 (개인 · 도메인 네트워크, 로컬만이 아니면 공용도) ─────
@@ -61,24 +88,24 @@ namespace NowNet
         public static bool AllowFirewall(out string err)
         {
             err = null;
-            if (!Kit.IsAdmin) return Admin.Run("firewall on", out err);
+            if (!Elevated) return Admin.Run("firewall on", out err);
             EnsureFirewall();
             if (FirewallOk) return true;
             err = "방화벽 규칙을 만들지 못했습니다."; return false;
         }
         public static void EnsureFirewall()
         {
-            if (!Kit.IsAdmin) return;
+            if (!Elevated) return;
             string profile = FwProfile;
             var key = FwKey;
-            if (Kit.Get("fw.done", "") == key && Kit.Run("netsh.exe", "advfirewall firewall show rule name=\"" + Rule + "\"", out _, 15000) == 0) return;
-            Kit.Run("netsh.exe", "advfirewall firewall delete rule name=\"" + Rule + "\"", out _, 15000);
-            int c1 = Kit.Run("netsh.exe", "advfirewall firewall add rule name=\"" + Rule + "\" dir=in action=allow protocol=TCP program=\"" + GuiExe + "\" enable=yes profile=" + profile, out _, 15000);
-            int c2 = Kit.Run("netsh.exe", "advfirewall firewall add rule name=\"" + Rule + "\" dir=in action=allow protocol=UDP localport=" + NowProto.DiscoveryPort + " program=\"" + GuiExe + "\" enable=yes profile=" + profile, out _, 15000);
+            if (Kit.Get("fw.done", "") == key && Ext("netsh.exe", "advfirewall firewall show rule name=\"" + Rule + "\"", out _, 15000) == 0) return;
+            Ext("netsh.exe", "advfirewall firewall delete rule name=\"" + Rule + "\"", out _, 15000);
+            int c1 = Ext("netsh.exe", "advfirewall firewall add rule name=\"" + Rule + "\" dir=in action=allow protocol=TCP program=\"" + GuiExe + "\" enable=yes profile=" + profile, out _, 15000);
+            int c2 = Ext("netsh.exe", "advfirewall firewall add rule name=\"" + Rule + "\" dir=in action=allow protocol=UDP localport=" + NowProto.DiscoveryPort + " program=\"" + GuiExe + "\" enable=yes profile=" + profile, out _, 15000);
             if (c1 == 0 && c2 == 0) Kit.Set("fw.done", key);
         }
-        public static void RemoveFirewall() => Kit.Run("netsh.exe", "advfirewall firewall delete rule name=\"" + Rule + "\"", out _, 15000);
-        public static bool FirewallRuleExists() => Kit.Run("netsh.exe", "advfirewall firewall show rule name=\"" + Rule + "\"", out _, 15000) == 0;
+        public static void RemoveFirewall() => Ext("netsh.exe", "advfirewall firewall delete rule name=\"" + Rule + "\"", out _, 15000);
+        public static bool FirewallRuleExists() => Ext("netsh.exe", "advfirewall firewall show rule name=\"" + Rule + "\"", out _, 15000) == 0;
 
         // ───── SMB ─────
         public sealed class Share { public string Name, Path, Desc, Access = ""; public bool Special; }

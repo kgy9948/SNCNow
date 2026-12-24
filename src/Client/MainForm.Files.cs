@@ -89,7 +89,7 @@ namespace SNCNow
         /// <summary>사이트로 연결 (사용자 · 비밀번호가 필요하면 먼저 물어봄)</summary>
         public void Connect(Site s, string pw = null)
         {
-            if (_connecting) return;
+            if (_connecting || !Roles.Client) return;
             // 이미 열린 같은 서버면 그 탭으로
             var open = _conns.FirstOrDefault(c => c.Sess.Site.Url == s.Url && (s.Name.Length == 0 || c.Sess.Site.Name == s.Name));
             if (open != null) { _cur = open; _adding = false; if (Page == "files") RefreshPage(); else ShowPage("files"); return; }

@@ -18,7 +18,7 @@ namespace NowNet
 
         /// <summary>'SNCNow server serve': 스위치가 꺼져 있어도 이 프로세스에서는 켬</summary>
         public static bool Force;
-        public static bool On => Force || Hub.Config.On;
+        public static bool On => Roles.Server && (Force || Hub.Config.On);
 
         static bool Want(IListener l, out int port)
         {

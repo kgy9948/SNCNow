@@ -1,5 +1,5 @@
-// 처음 설정 (한 번에): 옛 앱에서 가져오기 → 모양 → 서버 켜기 → 폴더 · 사용자 → 포트 → 인터넷 → 파일 전송 → 서버 찾기 → 실험실 → 끝
-// 처음 값은 지금 설정 그대로, [다음] 을 눌러야 그 단계가 적용됨 (건너뛰면 그대로). 서버를 켜지 않으면 서버 단계는 나오지 않음.
+// 처음 설정 (한 번에): 옛 앱에서 가져오기 → 무엇으로 쓸지 → 모양 → 서버 켜기 → 폴더 · 사용자 → 포트 → 인터넷 → 파일 전송 → 서버 찾기 → 실험실 → 끝
+// 처음 값은 지금 설정 그대로, [다음] 을 눌러야 그 단계가 적용됨 (건너뛰면 그대로). 고른 기능의 단계만, 서버를 켜지 않으면 폴더 · 포트 단계도 나오지 않음.
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -23,7 +23,7 @@ namespace SNCNow
 
         public static List<FirstRun.Step> Steps() => new List<FirstRun.Step>
         {
-            Import(), FirstRun.LookStep(), Power(), Folders(), Ports(), Internet(), Files(), Network(), LabsStep(), FirstRun.EndStep(EndExtra),
+            Import(), Role(), FirstRun.LookStep(), Power(), Folders(), Ports(), Internet(), Files(), Network(), LabsStep(), FirstRun.EndStep(EndExtra),
         };
 
         static void Note(string s) => FirstRun.Changes.Add(I18n.T(s));
@@ -51,7 +51,12 @@ namespace SNCNow
                     string th = Kit.Get("theme", "auto"), lg = Kit.Get("lang", "auto");
                     if (s1.Checked) { Servers.StopAll(); OldApps.ImportServer(sd); Note(I18n.F("ServerNow 에서 가져옴 — 사용자 {0}명 · 폴더 {1}개", p.Users, p.Folders)); }
                     if (c1.Checked) { int n = OldApps.ImportClient(cd, s1.Checked || OldApps.ServerDir == null); Note(I18n.F("ClientNow 에서 가져옴 — 사이트 {0}개", n)); }
-                    if (s1.Checked)
+                    if (Roles.Ask)
+                    {
+                        Roles.Fit(s1.Checked, c1.Checked);   // 쓰던 앱에 맞추고 묻지 않음
+                        if (Roles.Name != "both") Note(I18n.F("쓰던 앱에 맞춰 {0} 켰습니다 — 설정 맨 위에서 바꿀 수 있습니다", I18n.T(Roles.Server ? "서버 기능만" : "클라이언트 기능만")));
+                    }
+                    if (s1.Checked && Roles.Server)
                     {
                         var busy = OldApps.Busy(Hub.Config);
                         if (Hub.Config.On && busy.Count > 0 && OldApps.Running) MainForm.AskOld(w, string.Join(", ", busy.Select(b => b.name + " " + b.port)));
@@ -63,15 +68,58 @@ namespace SNCNow
             }
         };
 
+        // ② 무엇으로 쓸지 (고르지 않고 건너뛰면 둘 다, 서버는 켜지 않음)
+        static bool _picked;   // 이번 마법사에서 '서버로 쓰기' 를 골랐음 → 서버 단계에서 켜기가 골라져 있음
+        static FirstRun.Step Role() => new FirstRun.Step
+        {
+            Title = "무엇으로 쓸까요?", Desc = "고른 쪽의 화면과 설정만 보입니다. 나중에 설정 맨 위에서 바꿀 수 있습니다.",
+            When = () => Demo || Roles.Ask || _asked,
+            Build = (w, f) =>
+            {
+                string sel = Roles.Ask || Demo ? null : Roles.Name;
+                var opts = new[]
+                {
+                    ("client", "클라이언트로 쓰기", "다른 서버 · NAS · PC 에 접속해 파일을 주고받습니다."),
+                    ("server", "서버로 쓰기", "다른 기기가 이 PC 의 폴더에 접속해 파일을 가져가고 올립니다."),
+                    ("both", "둘 다", "이 PC 의 폴더도 내주고, 다른 서버에도 접속합니다."),
+                };
+                var need = L.Text("하나를 고르거나 '건너뛰기' 를 누르세요. 건너뛰면 둘 다 쓰고, 서버는 켜지 않습니다.", true, 700);
+                var btns = new List<TButton>();
+                void Paint() { for (int i = 0; i < btns.Count; i++) { btns[i].Kind = opts[i].Item1 == sel ? BtnKind.Primary : BtnKind.Normal; btns[i].Text = (opts[i].Item1 == sel ? "✓ " : "") + I18n.T(opts[i].Item2); btns[i].Invalidate(); } }
+                foreach (var (key, name, what) in opts)
+                {
+                    var k = key; var c = new TCard(null);
+                    var b = new TButton(name, BtnKind.Normal) { AutoWidth = false, Width = T.Dpi(230), Height = T.Fh(40), AccessibleName = I18n.T(name) + ". " + I18n.T(what) };
+                    b.Click += (s, e) => { sel = k; need.Visible = false; Paint(); };
+                    btns.Add(b); KitForm.Full(c, L.Row(b, L.Text(what, false, 420)));
+                    f.Controls.Add(c);
+                }
+                f.Controls.Add(need); Paint();
+                return () =>
+                {
+                    if (Demo) return true;
+                    if (sel == null) { need.ForeColor = T.Cur.Danger; need.Visible = true; return false; }
+                    string was = Roles.Name; bool first = Roles.Ask;
+                    if (!MainForm.SwitchRoles(w, sel != "client", sel != "server") && !MainForm.OffWhenIdle) return false;
+                    Roles.Asked(); _asked = true; _picked = first && sel == "server";
+                    if (first || was != sel) Note(I18n.T("쓰는 기능") + ": " + I18n.T(Roles.Label(sel)));
+                    return true;
+                };
+            }
+        };
+        static bool _asked;   // 이번에 물어봤음 (이전 단계로 돌아와 다시 고를 수 있게)
+        /// <summary>설정에서 '처음 설정 다시' 로 열 때는 늘 물어봄</summary>
+        public static void AskRole() { _asked = true; _picked = false; }
+
         // ③ 서버를 쓸지 · 언제 켤지
         static FirstRun.Step Power() => new FirstRun.Step
         {
-            Title = "서버", Desc = "다른 기기가 이 PC 의 폴더에 접속하게 할지 정합니다. 파일을 보내고 받기만 한다면 켜지 않아도 됩니다.",
+            When = () => Roles.Server, Title = "서버", Desc = "다른 기기가 이 PC 의 폴더에 접속하게 할지 정합니다. 파일을 보내고 받기만 한다면 켜지 않아도 됩니다.",
             Build = (w, f) =>
             {
                 var cfg = Hub.Config;
                 var c = w.Card(f, "서버");
-                var on = new TCheck("이 PC 를 파일 서버로 쓰기") { Checked = cfg.On };
+                var on = new TCheck(Roles.Client ? "이 PC 를 파일 서버로 쓰기" : "서버 켜기") { Checked = cfg.On || _picked };
                 KitForm.Full(c, on);
                 KitForm.Full(c, KitForm.Sub("켜면 다음 단계에서 사용자 · 폴더 · 포트를 정합니다. 언제든 '한눈에' 에서 켜고 끌 수 있습니다."));
                 string am = Demo ? "off" : Sys.AutoMode;
@@ -87,6 +135,7 @@ namespace SNCNow
                 return () =>
                 {
                     if (Demo) return true;
+                    _picked = false;
                     if (on.Checked != cfg.On)
                     {
                         cfg.On = on.Checked; cfg.Save(); Note(I18n.T("서버") + ": " + I18n.T(cfg.On ? "켜짐" : "꺼짐"));
@@ -110,7 +159,7 @@ namespace SNCNow
         // ③ 폴더 · 사용자
         static FirstRun.Step Folders() => new FirstRun.Step
         {
-            When = () => Hub.Config.On, Title = "공유 폴더 · 사용자", Desc = "다른 기기에서 접속할 사용자와 그 사용자에게 보일 폴더를 정합니다.",
+            When = () => Roles.Server && Hub.Config.On, Title = "공유 폴더 · 사용자", Desc = "다른 기기에서 접속할 사용자와 그 사용자에게 보일 폴더를 정합니다.",
             Build = (w, f) =>
             {
                 var cfg = Hub.Config;
@@ -166,7 +215,7 @@ namespace SNCNow
         // ④ 서버 · 포트
         static FirstRun.Step Ports() => new FirstRun.Step
         {
-            When = () => Hub.Config.On, Title = "서버 · 포트", Desc = "켤 프로토콜과 포트, 접속을 받을 범위를 정합니다.",
+            When = () => Roles.Server && Hub.Config.On, Title = "서버 · 포트", Desc = "켤 프로토콜과 포트, 접속을 받을 범위를 정합니다.",
             Build = (w, f) =>
             {
                 var cfg = Hub.Config;
@@ -222,7 +271,7 @@ namespace SNCNow
         // ⑤ 인터넷 (UPnP)
         static FirstRun.Step Internet() => new FirstRun.Step
         {
-            When = () => Hub.Config.On, Title = "인터넷에서 접속 (UPnP)", Desc = "밖에서도 접속하려면 공유기 포트를 열어야 합니다. 기본은 꺼짐입니다.",
+            When = () => Roles.Server && Hub.Config.On, Title = "인터넷에서 접속 (UPnP)", Desc = "밖에서도 접속하려면 공유기 포트를 열어야 합니다. 기본은 꺼짐입니다.",
             Build = (w, f) =>
             {
                 var cfg = Hub.Config;
@@ -283,7 +332,7 @@ namespace SNCNow
         // ⑥ 파일 전송: 파일 화면 모양 · 처음 보일 내 PC 폴더
         static FirstRun.Step Files() => new FirstRun.Step
         {
-            Title = "파일 전송", Desc = "다른 서버와 파일을 주고받는 화면과 방식을 정합니다.",
+            When = () => Roles.Client, Title = "파일 전송", Desc = "다른 서버와 파일을 주고받는 화면과 방식을 정합니다.",
             Build = (w, f) =>
             {
                 bool win = Kit.Get("view", "commander") == "windows";
@@ -327,7 +376,7 @@ namespace SNCNow
         // ④ 네트워크: 같은 네트워크의 SNCNow · ServerNow 찾기 → 사이트로 저장, 이 PC 의 ServerNow 와 NowLink
         static FirstRun.Step Network() => new FirstRun.Step
         {
-            Title = "다른 서버 찾기", Desc = "같은 네트워크에서 켜져 있는 SNCNow · ServerNow 를 찾아 사이트로 저장합니다 (선택).",
+            When = () => Roles.Client, Title = "다른 서버 찾기", Desc = "같은 네트워크에서 켜져 있는 SNCNow · ServerNow 를 찾아 사이트로 저장합니다 (선택).",
             Build = (w, f) =>
             {
                 var c = w.Card(f, "네트워크에서 찾기", "UDP 7981 로 SNCNow · ServerNow (PC · Android) 를 찾습니다");
@@ -374,7 +423,7 @@ namespace SNCNow
                 var warn = L.Text("⚠ " + I18n.T("실험 기능은 불안정하거나 예고 없이 바뀌거나 빠질 수 있습니다. 문제가 생기면 끄세요."), false, 700);
                 warn.ForeColor = T.Cur.Danger;
                 KitForm.Full(c, warn);
-                foreach (var it in Labs.All)
+                foreach (var it in Labs.Shown)
                 {
                     var item = it;
                     var ck = new TCheck("🧪 " + (item.Sys ? "⚠ " : "") + I18n.T(item.Name)) { Checked = !Demo && Labs.On(item.Key) };
@@ -404,11 +453,12 @@ namespace SNCNow
         static void EndExtra(FirstRun w, FlowLayoutPanel f)
         {
             var c = w.Card(f, "다음에 할 일");
-            var cfg = Hub.Config;
-            if (cfg.On) KitForm.Full(c, L.Text(cfg.Users.Count == 0 ? "• " + I18n.T("'사용자' 페이지에서 사용자를 만들고 공유할 폴더를 고르세요.")
-                : "• " + I18n.T("다른 기기에서 '한눈에' 의 주소로 접속하세요 (같은 네트워크의 SNCNow 는 자동으로 찾음)."), false, 700));
-            KitForm.Full(c, L.Text("• " + I18n.T("다른 서버에 접속하려면 '한눈에' 의 '새 연결' 을 누르거나 '사이트' 에 저장해 두세요."), false, 700));
-            if (cfg.On) KitForm.Full(c, L.Text("• " + I18n.T("Windows 파일 공유(SMB) 는 'Windows 공유' 페이지에서 따로 관리합니다."), false, 700));
+            var cfg = Hub.Config; bool srv = Roles.Server && cfg.On;
+            if (Roles.Server && !cfg.On && !Roles.Client) KitForm.Full(c, L.Text("• " + I18n.T("준비가 되면 '서버' 페이지에서 '서버 켜기' 를 누르세요."), false, 700));
+            if (srv) KitForm.Full(c, L.Text(cfg.Users.Count == 0 ? "• " + I18n.T("'사용자' 페이지에서 사용자를 만들고 공유할 폴더를 고르세요.")
+                : "• " + I18n.T(!Roles.Client ? "다른 기기에서 '서버' 페이지의 주소로 접속하세요 (같은 네트워크의 SNCNow 는 자동으로 찾음)." : "다른 기기에서 '한눈에' 의 주소로 접속하세요 (같은 네트워크의 SNCNow 는 자동으로 찾음)."), false, 700));
+            if (Roles.Client) KitForm.Full(c, L.Text("• " + I18n.T(Roles.Server ? "다른 서버에 접속하려면 '한눈에' 의 '새 연결' 을 누르거나 '사이트' 에 저장해 두세요." : "'파일' 페이지 위쪽에 주소를 넣어 접속하거나, 자주 쓰는 곳은 '사이트' 에 저장해 두세요."), false, 700));
+            if (srv) KitForm.Full(c, L.Text("• " + I18n.T("Windows 파일 공유(SMB) 는 'Windows 공유' 페이지에서 따로 관리합니다."), false, 700));
         }
     }
 }

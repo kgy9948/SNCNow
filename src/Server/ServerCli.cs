@@ -23,6 +23,7 @@ namespace SNCNow
             if (!Servers.All.Any(l => l == Servers.Now ? Servers.Now.Shared : l.Running)) { Cli.Err(I18n.T("켜진 서버가 없습니다.")); return 1; }
             Cli.Out(I18n.T("주소") + ": " + string.Join(", ", Net.LocalIPs()) + "   (Ctrl+C)");
             var done = new ManualResetEvent(false);
+            Roles.Changed += () => { if (!Roles.Server) { Cli.Out(I18n.T("서버 기능을 꺼서 멈춥니다.")); done.Set(); } };
             Console.CancelKeyPress += (s, e) => { e.Cancel = true; done.Set(); };
             // 다른 곳(GUI · CLI)에서 설정을 바꾸면 다시 읽음
             using (var w = Watch()) done.WaitOne();
@@ -34,16 +35,20 @@ namespace SNCNow
         public static FileSystemWatcher Watch()
         {
             Directory.CreateDirectory(Path.GetDirectoryName(ServerConfig.FilePath));
-            var w = new FileSystemWatcher(Path.GetDirectoryName(ServerConfig.FilePath), "server.json") { NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName };
-            System.Threading.Timer t = null;
+            var w = new FileSystemWatcher(Path.GetDirectoryName(ServerConfig.FilePath), "*.json") { NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName };
+            System.Threading.Timer t = null, tr = null;
+            void Role() { bool was = Roles.Server; Roles.Reload(); if (was != Roles.Server) Servers.Apply(); }   // 서버 기능을 끄면 돌고 있던 서버도 멈춤
             FileSystemEventHandler h = (s, e) =>
             {
+                if (string.Equals(e.Name, "role.json", StringComparison.OrdinalIgnoreCase)) { tr?.Dispose(); tr = new System.Threading.Timer(_ => { try { Role(); } catch (Exception ex) { Kit.Log("role.json: " + ex.Message); } }, null, 100, Timeout.Infinite); return; }
+                if (!string.Equals(e.Name, "server.json", StringComparison.OrdinalIgnoreCase)) return;
                 t?.Dispose();
                 t = new System.Threading.Timer(_ => { try { Hub.Config = ServerConfig.Load(); Servers.Apply(); } catch { } }, null, 400, Timeout.Infinite);
             };
             w.Changed += h; w.Created += h; w.Renamed += (s, e) => h(s, e);
             w.EnableRaisingEvents = true;
-            try { if (File.Exists(ServerConfig.FilePath) && File.GetLastWriteTimeUtc(ServerConfig.FilePath) >= ServerConfig.LoadedUtc.AddSeconds(-1)) h(null, null); } catch { }
+            try { if (File.Exists(ServerConfig.FilePath) && File.GetLastWriteTimeUtc(ServerConfig.FilePath) >= ServerConfig.LoadedUtc.AddSeconds(-1)) h(null, new FileSystemEventArgs(WatcherChangeTypes.Changed, w.Path, "server.json")); } catch { }
+            try { Role(); } catch { }
             return w;
         }
 

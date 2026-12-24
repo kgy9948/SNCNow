@@ -19,7 +19,8 @@ namespace NowNet
             try { File.Delete(OutPath); } catch { }
             try
             {
-                using (var p = Process.Start(new ProcessStartInfo(Sys.GuiExe, "--admin " + args) { UseShellExecute = true, Verb = "runas", WorkingDirectory = Kit.ExeDir }))
+                if (SimSys.On && SimSys.Get("uac") == "deny") throw new System.ComponentModel.Win32Exception(1223);
+                using (var p = Process.Start(SimSys.On ? new ProcessStartInfo(Sys.GuiExe, "--admin " + args) { UseShellExecute = false } : new ProcessStartInfo(Sys.GuiExe, "--admin " + args) { UseShellExecute = true, Verb = "runas", WorkingDirectory = Kit.ExeDir }))
                 {
                     p.WaitForExit();
                     if (p.ExitCode == 0) return true;
@@ -36,6 +37,7 @@ namespace NowNet
         /// <summary>(관리자 쪽) 명령을 하고 오류 글만 파일로 넘김</summary>
         public static int Serve(Func<int> cmd)
         {
+            SimSys.Elevated = SimSys.On;
             var e = new StringWriter(); Console.SetError(e); Console.SetOut(TextWriter.Null);
             int c = cmd();
             try { File.WriteAllText(OutPath, e.ToString(), new UTF8Encoding(false)); } catch { }

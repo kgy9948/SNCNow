@@ -697,6 +697,8 @@ namespace SNCNow
             BuildLinks(f, c);
 
             // ── 이 앱의 파일 전송 쪽 '이 PC' 가 들어올 사용자 ──
+            if (Roles.Client)
+            {
             var me = new TCard("이 PC 사이트", "서버가 켜져 있으면 파일 전송의 사이트에 '이 PC' 가 저절로 나타나고, 짝짓기나 비밀번호 없이 연결됩니다.");
             var act = c.Users.Where(u => u.Active).ToList();
             if (act.Count == 0) Full(me, Sub("먼저 '사용자' 에서 사용자를 만드세요."));
@@ -709,6 +711,7 @@ namespace SNCNow
                 Full(me, Sub("그 사용자에게 보이는 폴더와 쓰기 권한을 그대로 따릅니다."));
             }
             f.Controls.Add(me);
+            }
 
             // ── NowLink: 이 PC 의 ClientNow 를 비밀번호 없이 (토큰은 이 PC(127.0.0.1)에서만 통함) ──
             var lk = new TCard("따로 설치한 ClientNow 연결 (NowLink)", "SNCNow 끼리는 필요 없습니다. 따로 설치한 ClientNow 를 쓸 때만, 비밀번호 없이 이 서버에 들어오게 합니다.");

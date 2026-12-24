@@ -31,17 +31,23 @@ namespace SNCNow
             var wa = Screen.FromPoint(Cursor.Position).WorkingArea;   // 두 창 파일 화면의 단추가 잘리지 않는 크기
             MinimumSize = new Size(Math.Min(T.Dpi(980), wa.Width - 40), Math.Min(T.Dpi(600), wa.Height - 40));
             Content.ControlAdded += (s, e) => DarkScroll.Apply(e.Control);
-            AddPage("home", "한눈에", "\uE80F", BuildHome);
-            AddHead("서버");
+            // 쓰는 기능의 페이지만: 하나만 쓰면 구역 이름과 '한눈에' 없이 바로 그 페이지부터
+            _roles = Roles.Name;
+            bool both = _roles == "both";
+            if (both) { AddPage("home", "한눈에", "\uE80F", BuildHome); AddHead("서버"); }
+            if (Roles.Server) {
             AddPage("server", "서버", "\uE968", BuildServer);
             AddFillPage("users", "사용자", "\uE716", BuildUsers);
             AddFillPage("sessions", "접속", "\uE703", BuildSessions);
             AddFillPage("activity", "활동", "\uE81C", BuildActivity);
             AddPage("smb", "Windows 공유", "\uE838", BuildSmb);
-            AddHead("파일 전송");
+            }
+            if (both) AddHead("파일 전송");
+            if (Roles.Client) {
             AddFillPage("files", "파일", "\uE8AB", BuildFiles);
             AddFillPage("sites", "사이트", "\uE734", BuildSites);
             AddPage("find", "네트워크에서 찾기", "\uE721", BuildFind);
+            }
             ExtraSettings = BuildMore;
             AddSettingsPage();
 
@@ -54,6 +60,7 @@ namespace SNCNow
             {
                 _ticks++;
                 if (!_demo && _ticks % 3 == 0) Labs.Tick(this, _conns.Any(c => c.Tx.Busy));   // 숨어 있어도 (전송 중 잠자기 막기 · 끝나면 알림)
+                if (_offWhenIdle && !_conns.Any(c => c.Tx.Busy)) { _offWhenIdle = false; if (Roles.Client && Roles.Server) SwitchRoles(this, true, false); else RolesChanged(); return; }
                 if (!Visible) return;
                 _onTick?.Invoke();
                 if (_ticks % 3 == 0) _onSecond?.Invoke();
@@ -62,7 +69,9 @@ namespace SNCNow
             Action ch = () => { if (!IsDisposed && IsHandleCreated) BeginInvoke(new Action(() => { if (Page == "home" || Page == "server") _onSecond?.Invoke(); SyncTray(Visible); })); };
             Action<Hub.Ev> lg = e => { if (!IsDisposed && IsHandleCreated) BeginInvoke(new Action(() => { if (Page == "activity") RefreshSoon(); if (!_demo && Labs.ShouldNotify(e)) NotifyLogin(e); })); };
             Servers.Changed += ch; Hub.Logged += lg;
-            FormClosed += (s, e) => { Servers.Changed -= ch; Hub.Logged -= lg; _tick.Dispose(); };
+            Action rc = () => Ui(() => Cur?.RolesChanged());
+            Roles.Changed += rc;
+            FormClosed += (s, e) => { Roles.Changed -= rc; Servers.Changed -= ch; Hub.Logged -= lg; _tick.Dispose(); };
             SetupTray();
             if (!_demo && _watch == null) _watch = Program.Watch();
             Instance.Listen(r => Ui(() => Cur?.OpenRequest(r)));
@@ -70,6 +79,8 @@ namespace SNCNow
             {
                 if (StartInTray) { StartInTray = false; BeginInvoke(new Action(ToTray)); return; }
                 Warn();
+                if (_note != null) { var n = _note; _note = null; Banner(n, ("닫기", () => Banner(null), false)); }
+                else if (!_demo && Roles.Pending) FinishRoles();
                 var url = StartUrl; var page = StartPage; StartUrl = StartPage = null;
                 if (page != null) ShowPage(page);
                 if (url != null && !_demo) OpenRequest("url:" + url);
@@ -90,6 +101,7 @@ namespace SNCNow
             if (r == "exit" && _demo) { _exit = true; Close(); return; }
             ShowMain();
             if (r.StartsWith("page:")) ShowPage(r.Substring(5));
+            else if (r.StartsWith("url:") && !Roles.Client) Banner(I18n.T("클라이언트 기능을 꺼 두어 이 주소에 연결하지 않았습니다."), ("설정", () => { Banner(null); ShowPage("settings"); }, true), ("닫기", () => Banner(null), false));
             else if (r.StartsWith("url:")) try { var u = r.Substring(4); Connect(Sites.Find(u)?.Clone() ?? SncClient.Site.Parse(u)); } catch (Exception ex) { Dialogs.Error(this, ex.Message); }
         }
 
@@ -97,19 +109,21 @@ namespace SNCNow
         {
             Setup.EditSite = (o, st) => EditSite(st, true);
             FirstRun.Run(this, Setup.Steps);
+            Roles.Asked();   // 고르지 않고 건너뛰었으면 둘 다 (서버는 켜지 않음)
             var d = Kit.Get("local.dir", _local);
             if (Directory.Exists(d)) _local = d;
             if (IsDisposed) return;
+            if (_roles != Roles.Name) { RolesChanged(); return; }
             RefreshPage(); SyncTray(); CheckFirewall();
         }
 
         // ═══════════ 서버 켜기 · 끄기 ═══════════
-        static bool ServerOn => _demo ? Hub.Config.On : Hub.Config.On && Servers.All.Any(l => l.Running);
+        static bool ServerOn => !Roles.Server ? false : _demo ? Hub.Config.On : Hub.Config.On && Servers.All.Any(l => l.Running);
         static bool Up(IListener l) => l == Servers.Now ? Servers.Now.Shared : l.Running;
 
         void SetServer(bool on)
         {
-            if (_demo) return;
+            if (_demo || !Roles.Server) return;
             Hub.Config.On = on; Hub.Config.Save(); Servers.Apply();
             SyncTray();
             RefreshPage();
@@ -119,7 +133,7 @@ namespace SNCNow
         /// <summary>켜려는 포트를 다른 프로그램이 쓰고 있으면 쉬운 말로 알리고 고르게 함. 알렸으면 true</summary>
         bool CheckPorts(bool always = false)
         {
-            if (_demo || !Hub.Config.On) return false;
+            if (_demo || !Roles.Server || !Hub.Config.On) return false;
             var busy = OldApps.Busy(Hub.Config); if (busy.Count == 0) { CheckFirewall(); return false; }
             string list = string.Join(", ", busy.Select(b => b.name + " " + b.port));
             if (!OldApps.Running)
@@ -162,7 +176,7 @@ namespace SNCNow
         /// <summary>서버가 켜졌는데 방화벽 규칙이 없으면 한 번 알림 (허용은 단추를 눌렀을 때 UAC 한 번)</summary>
         void CheckFirewall()
         {
-            if (_demo || _fwAsked || !Hub.Config.On || NowNet.Net.LoopbackOnly || Kit.GetBool("fw.skip", false)) return;
+            if (_demo || _fwAsked || !Roles.Server || !Hub.Config.On || NowNet.Net.LoopbackOnly || Kit.GetBool("fw.skip", false)) return;
             _fwAsked = true;
             Task.Run(() => Sys.FirewallOk).ContinueWith(t => Ui(() =>
             {
@@ -204,6 +218,7 @@ namespace SNCNow
             _tray.DoubleClick += (s, e) => ShowMain();
             void Texts()
             {
+                m.Items[1].Visible = Roles.Client; m.Items[2].Visible = m.Items[3].Visible = Roles.Server;
                 m.Items[0].Text = I18n.T("열기"); m.Items[1].Text = I18n.T("파일 전송 열기");
                 m.Items[3].Text = I18n.T(Hub.Config.On ? "서버 끄기" : "서버 켜기"); m.Items[5].Text = I18n.T("끝내기");
                 _tray.Text = TrayText();
@@ -212,6 +227,7 @@ namespace SNCNow
         }
         static string TrayText()
         {
+            if (!Roles.Server) return "SNCNow";
             var on = Servers.All.Where(Up).Select(l => l.Name).ToList();
             var t = "SNCNow — " + (on.Count == 0 ? I18n.T("서버 꺼짐") : string.Join(", ", on) + " · " + I18n.F("접속 {0}개", Hub.Sessions.Count));
             return t.Length > 63 ? t.Substring(0, 63) : t;
@@ -270,7 +286,7 @@ namespace SNCNow
         // ═══════════ 알릴 것 (공용 네트워크 · sshd) ═══════════
         void Warn()
         {
-            if (_demo || !Hub.Config.On) return;
+            if (_demo || !Roles.Server || !Hub.Config.On) return;
             Task.Run(() => (pub: Sys.PublicNetworks(), sshd: Servers.Ssh.Error != null && Sys.SshdRunning())).ContinueWith(t =>
             {
                 if (IsDisposed || t.IsFaulted) return;
@@ -375,19 +391,121 @@ namespace SNCNow
             Control hs = null, hf = null, hl = null;
             var jump = new List<Control>();
             void J(string text, Func<Control> to) { var b = new TButton(text, BtnKind.Normal); b.Click += (s, e) => { var c = to(); if (c != null && f.Parent is Panel p) p.AutoScrollPosition = new Point(0, f.Top - p.AutoScrollPosition.Y + c.Top - T.Dpi(8)); }; jump.Add(b); }
-            J("서버", () => hs); J("파일 전송", () => hf); J("실험실", () => hl); J("화면 · 업데이트 · 정보", () => { int i = f.Controls.IndexOf(hl); return i >= 0 && i + 1 < f.Controls.Count ? f.Controls[i + 1] : null; });
+            if (Roles.Server) J("서버", () => hs); if (Roles.Client) J("파일 전송", () => hf); J("실험실", () => hl); J("화면 · 업데이트 · 정보", () => { int i = f.Controls.IndexOf(hl); return i >= 0 && i + 1 < f.Controls.Count ? f.Controls[i + 1] : null; });
             var row = L.Row(jump.ToArray()); row.Margin = new Padding(0, 0, 0, T.Dpi(12)); f.Controls.Add(row);
+            BuildRoles(f);
 
             var fr = new TCard("처음 설정", "테마 · 서버 · 폴더 · 사용자 · 포트 · 전송 · 실험실을 한 단계씩 다시 정하거나, 옛 ServerNow · ClientNow 의 설정을 가져옵니다");
-            var again = new TButton("처음 설정 다시…", BtnKind.Normal); again.Click += (s, e) => { if (!_demo) OpenSetup(); };
+            var again = new TButton("처음 설정 다시…", BtnKind.Normal); again.Click += (s, e) => { if (!_demo) { Setup.AskRole(); OpenSetup(); } };
             var imp = new TButton("옛 앱에서 가져오기…", BtnKind.Normal); imp.Click += (s, e) => { if (!_demo) ImportNow(); };
             Full(fr, L.Row(again, imp));
             f.Controls.Add(fr);
 
             Label H(string s) { var l = new Label { Text = I18n.T(s), AutoSize = true, Font = T.Cur.Header, ForeColor = T.Cur.Text, BackColor = Color.Transparent, Margin = new Padding(0, T.Dpi(10), 0, T.Dpi(8)) }; f.Controls.Add(l); return l; }
-            hs = H("서버"); BuildServerSettings(f);
-            hf = H("파일 전송"); BuildFileSettings(f);
+            if (Roles.Server) { hs = H("서버"); BuildServerSettings(f); }
+            if (Roles.Client) { hf = H("파일 전송"); BuildFileSettings(f); }
+            if (!Roles.Server)
+            {
+                var rc = new TCard("실행");
+                var tr = new TCheck("창을 닫으면 알림 영역에 남기 (전송도 계속)") { Checked = TrayAlways };
+                tr.CheckedChanged += (s, e) => { Kit.Set("tray.always", tr.Checked); SyncTray(); };
+                Full(rc, tr); f.Controls.Add(rc);
+            }
             BuildLabs(f); hl = f.Controls[f.Controls.Count - 1];
+        }
+
+        // ═══════════ 쓸 기능 (서버 · 클라이언트) ═══════════
+        readonly string _roles;          // 이 창의 메뉴를 만든 기능
+        internal static bool OffWhenIdle => _offWhenIdle;
+        static bool _offWhenIdle;        // 전송이 끝나면 클라이언트 기능을 끔
+        static string _note;             // 창을 다시 만든 뒤 한 번 보일 알림
+
+        void BuildRoles(FlowLayoutPanel f)
+        {
+            var c = new TCard("사용할 기능", "이 PC 에서 쓰지 않는 쪽은 꺼 두면 화면에서도 사라집니다. 꺼도 설정은 지워지지 않습니다.");
+            var sv = new TCheck("서버 기능") { Checked = Roles.Server, Font = T.Cur.Bold };
+            var cl = new TCheck("클라이언트 기능") { Checked = Roles.Client, Font = T.Cur.Bold };
+            var one = L.Text("둘 중 하나는 켜 두어야 합니다.", false, 760); one.ForeColor = T.Cur.Danger; one.Visible = false;
+            Label D(string s) { var d = Sub(s); d.Margin = new Padding(T.Dpi(26), 0, 0, T.Dpi(6)); return d; }
+            Full(c, sv); Full(c, D("다른 기기가 이 PC 의 폴더에 접속하게 합니다. 끄면 서버가 멈추고 로그온 자동 실행과 방화벽 허용도 치웁니다."));
+            Full(c, cl); Full(c, D("다른 서버 · NAS · PC 에 접속해 파일을 주고받습니다. 끄면 열린 연결을 끊습니다."));
+            Full(c, one);
+            bool busy = false;
+            void Hook(TCheck me, TCheck other) => me.CheckedChanged += (s, e) =>
+            {
+                if (busy) return;
+                void Set(TCheck k, bool v) { busy = true; k.Checked = v; busy = false; }
+                if (!me.Checked && !other.Checked) { Set(me, true); one.Visible = true; return; }
+                one.Visible = false;
+                if (_demo) return;
+                if (!SwitchRoles(this, sv.Checked, cl.Checked)) { Set(sv, Roles.Server); Set(cl, Roles.Client); }
+            };
+            Hook(sv, cl); Hook(cl, sv);
+            f.Controls.Add(c);
+        }
+
+        /// <summary>쓸 기능 바꾸기 (필요하면 먼저 물음). 취소했거나 전송이 끝난 뒤로 미루면 false. 창은 새 메뉴로 다시 만듦 (마법사 안에서는 마법사가 끝난 뒤)</summary>
+        internal static bool SwitchRoles(IWin32Window owner, bool server, bool client)
+        {
+            if (_demo) return true;
+            if (server == Roles.Server && client == Roles.Client) { _offWhenIdle = false; return true; }
+            var f = Cur;
+            if (Roles.Server && !server)
+            {
+                var on = Hub.Sessions.Values.Where(x => !x.Aux).ToList();
+                bool elsewhere = LocalLink.Up && !Servers.All.Any(l => l.Running);
+                if (on.Count > 0 && !Dialogs.Confirm(owner, I18n.F("지금 {0}개 기기가 접속해 있습니다. 서버 기능을 끄면 바로 끊깁니다.", on.Select(x => x.Remote.Split(':')[0] + x.User).Distinct().Count()), "끊고 끄기", "취소", true, I18n.T("서버 기능 끄기"))) return false;
+                if (elsewhere && !Dialogs.Confirm(owner, "명령줄(server serve)로 켠 서버가 돌고 있습니다. 서버 기능을 끄면 그 서버도 멈춥니다.", "끄기", "취소", true, I18n.T("서버 기능 끄기"))) return false;
+            }
+            if (Roles.Client && !client && _conns.Any(c => c.Tx.Busy))
+            {
+                int r = Dialogs.Custom(owner, "클라이언트 기능 끄기", I18n.T("아직 파일을 전송하는 중입니다."), new[] { "전송이 끝나면 끄기", "멈추고 끄기", "취소" }, null);
+                if (r == 0)
+                {
+                    if (server && !Roles.Server) { Roles.Switch(true, true, true, out _); if (Servers.On) Servers.Apply(); }
+                    _offWhenIdle = true; f?.WaitNote(); return false;
+                }
+                if (r != 1) return false;
+            }
+            _offWhenIdle = false;
+            Cursor.Current = Cursors.WaitCursor;
+            string err = null;
+            try { Roles.Switch(server, client, true, out err); }
+            catch (Exception ex) { Kit.Log("기능 바꾸기 실패: " + ex); Dialogs.Error(owner, ex.Message); return false; }
+            finally { Cursor.Current = Cursors.Default; }
+            if (Roles.Pending) _note = I18n.T(err ?? "") + " " + I18n.T(server ? "서버 기능은 켜졌습니다. 다음에 SNCNow 를 열 때 다시 물어봅니다." : "서버는 꺼졌습니다. 다음에 SNCNow 를 열 때 다시 물어봅니다.");
+            if (server && Servers.On) Servers.Apply();
+            if (!client) CloseAll();
+            if (owner is MainForm) f?.RolesChanged();
+            return true;
+        }
+        void WaitNote() => Banner(I18n.T("전송이 끝나면 클라이언트 기능을 끕니다."), ("끄지 않기", () => { _offWhenIdle = false; Banner(null); if (Page == "settings") RefreshPage(); }, false));
+        static void CloseAll() { foreach (var c in _conns.ToList()) { c.Tx.Shutdown(); var s = c.Sess; Task.Run(() => s?.Dispose()); } _conns.Clear(); _cur = null; _adding = false; }
+
+        /// <summary>쓰는 기능이 바뀜 (이 창 · 명령줄): 메뉴를 새로 만듦. 명령줄에서 껐는데 전송 중이면 끝날 때까지 기다림</summary>
+        void RolesChanged()
+        {
+            if (_demo || IsDisposed || Rebuilding) return;
+            if (!Roles.Client)
+            {
+                if (_conns.Any(c => c.Tx.Busy)) { _offWhenIdle = true; Banner(I18n.T("클라이언트 기능을 껐습니다. 지금 전송이 끝나면 이 화면도 닫힙니다.")); return; }
+                CloseAll();
+            }
+            Program.RoleTexts(); SyncTray(Visible);
+            if (_roles != Roles.Name) { MarkRebuilding(); Kit.RequestRebuild(); } else RefreshPage();
+        }
+
+        /// <summary>전에 다 치우지 못했거나(끄기) 다 되돌리지 못한 것(켜기)을 이어서 함. 관리자 확인은 단추를 눌렀을 때만</summary>
+        void FinishRoles()
+        {
+            Task.Run(() => Roles.Finish(false, out _)).ContinueWith(t => Ui(() =>
+            {
+                if (IsDisposed || t.IsFaulted || t.Result || !Roles.Pending) return;
+                bool on = Roles.Server;
+                void Go() { Banner(null); if (!Roles.Finish(true, out var err)) Dialogs.Error(this, err); }
+                if (on) Banner("전에 쓰던 로그온 자동 실행 · 방화벽 허용을 아직 되돌리지 않았습니다.", ("되돌리기", Go, true), ("그대로 두기", () => { Roles.Forget(); Banner(null); }, false));
+                else Banner("서버 기능은 꺼졌지만 로그온 자동 실행 또는 방화벽 규칙이 남아 있습니다.", ("치우기", Go, true), ("닫기", () => Banner(null), false));
+            }));
         }
 
         /// <summary>옛 앱의 데이터 폴더에서 복사 (설정 › 처음 설정)</summary>
@@ -412,6 +530,8 @@ namespace SNCNow
             {
                 if (sd != null) { Servers.StopAll(); OldApps.ImportServer(sd); }
                 if (cd != null) OldApps.ImportClient(cd, sd != null);
+                if (sd != null && !Roles.Server) _note = I18n.T("ServerNow 설정을 가져왔습니다. 서버로 쓰려면 설정 맨 위에서 '서버 기능' 을 켜세요.");
+                else if (cd != null && !Roles.Client) _note = I18n.T("ClientNow 설정을 가져왔습니다. 쓰려면 설정 맨 위에서 '클라이언트 기능' 을 켜세요.");
             }
             catch (Exception ex) { Dialogs.Error(this, ex.Message); }
             Servers.Apply(); SyncTray();
@@ -426,7 +546,7 @@ namespace SNCNow
             var warn = L.Text("⚠ " + I18n.T("실험 기능은 불안정하거나 예고 없이 바뀌거나 빠질 수 있습니다. 문제가 생기면 끄세요."), false, 760);
             warn.ForeColor = T.Cur.Danger;
             Full(card, warn);
-            foreach (var it in Labs.All)
+            foreach (var it in Labs.Shown)
             {
                 var item = it;
                 var ck = new TCheck("🧪 " + (item.Sys ? "⚠ " : "") + I18n.T(item.Name)) { Checked = !_demo && Labs.On(item.Key) };

@@ -29,24 +29,28 @@ namespace SNCNow
             };
             Transport.Log = Kit.Log;
             if (Updater.HandleApplyUpdate(args)) return 0;
+            Roles.Load(!(args.Length > 0 && (args[0] == "--admin" || args[0] == "--unregister" || args[0].StartsWith("--shot") || args[0] == "version" || args[0] == "help")));
+            RoleTexts();
             string a0 = args.Length > 0 ? args[0] : "";
             if (args.Length >= 2 && a0 == "--shot-firstrun") { MainForm.Demo(); Setup.Demo = true; FirstRun.Shot(args[1], args.Contains("--en"), Setup.Steps); return 0; }
             if (args.Length >= 2 && a0 == "--shot") { DevShot.Run(args, () => { MainForm.Demo(); return new MainForm(); }); return 0; }
             if (a0 == "--demo") { MainForm.Demo(); Instance.First(""); Kit.RunGui(() => new MainForm()); return 0; }   // 예시 화면 (서버를 켜지 않음)
             if (a0 == "--unregister") { Unregister(); return 0; }
-            if (a0 == "--admin") { Cli.Begin(); return Admin.Serve(() => CliMain(args.Skip(1).ToArray())); }
+            if (a0 == "--admin") { _admin = true; Cli.Begin(); return Admin.Serve(() => CliMain(args.Skip(1).ToArray())); }
             if (a0 == "--help" || a0 == "-h" || a0 == "/?") return CliMain(new[] { "help" });
             if (a0.Length > 0 && !a0.StartsWith("--") && !IsUrl(a0)) return CliMain(args);
 
             bool tray = args.Contains("--tray");
+            // 서버 기능을 껐는데 자동 실행이 남아 있었으면 (끄는 도중 꺼졌거나 관리자 확인을 취소한 경우): 치울 수 있으면 치우고 조용히 끝
+            if (tray && !Roles.Server) { Roles.Finish(false, out _); return 0; }
             // 로그온 자동 실행(알림 방식): UAC 를 취소하면 오류 창 없이 조용히 끝
-            if (tray && !Kit.IsAdmin) { Kit.RelaunchElevated(string.Join(" ", args)); return 0; }
+            if (tray && !Sys.Elevated) { Kit.RelaunchElevated(string.Join(" ", args)); return 0; }
             string url = args.FirstOrDefault(IsUrl);
             int pi = Array.IndexOf(args, "--page"); string page = pi >= 0 && pi + 1 < args.Length ? args[pi + 1] : null;
             if (args.Contains("--first-run")) Kit.Set(FirstRun.DoneKey, false);   // 처음 설정 다시 (시험 · 지원용)
             if (!Instance.First(url != null ? "url:" + url : page != null ? "page:" + page : tray ? "tray" : "")) return 0;
             Hub.Config = ServerConfig.Load(); Sites.Load();
-            try { if (Hub.Config.On) Sys.EnsureFirewall(); } catch (Exception ex) { Kit.Log("방화벽 규칙 실패: " + ex.Message); }
+            try { if (Roles.Server && Hub.Config.On) Sys.EnsureFirewall(); } catch (Exception ex) { Kit.Log("방화벽 규칙 실패: " + ex.Message); }
             Servers.Apply();
             MainForm.StartInTray = tray; MainForm.StartUrl = url; MainForm.StartPage = page;
             Kit.RunGui(() => new MainForm());
@@ -68,6 +72,49 @@ namespace SNCNow
 
         // ═══════════ CLI ═══════════
         static readonly string[] ServerVerbs = { "serve", "status", "user", "users", "mount", "folder", "set", "smb", "autostart", "nowlink", "link", "fingerprint", "keys", "log", "links", "link-list", "upnp", "selftest", "firewall" };
+        static readonly string[] ClientVerbs = { "ls", "dir", "list", "get", "download", "put", "upload", "rm", "del", "delete", "mkdir", "mv", "rename", "sites", "site", "discover", "find", "trust" };
+        static bool _admin;   // 창이 관리자 권한으로 부른 명령
+
+        /// <summary>꺼 둔 기능의 명령: 쉬운 말로 알리고 켜는 방법까지</summary>
+        static int RoleOff(bool server)
+        {
+            if (Cli.Json) Cli.JsonOut(MiniJson.O("ok", false, "error", server ? "server-disabled" : "client-disabled", "role", Roles.Name, "message", I18n.T(server ? Roles.ServerOff : Roles.ClientOff), "fix", "sncnow role both"));
+            else Cli.Err(server ? Roles.ServerOff : Roles.ClientOff);
+            return 1;
+        }
+
+        /// <summary>업데이트 안내 문구를 쓰는 기능에 맞춤</summary>
+        internal static void RoleTexts()
+        {
+            Kit.Meta.UpdateKo = Roles.Name == "client" ? "보내고 받는 파일이 있으면 모두 끝난 뒤에 설치합니다. 저장한 사이트와 기억한 서버는 그대로입니다."
+                : Roles.Name == "server" ? "설치하는 동안 서버가 잠깐 멈추고 접속한 기기의 전송이 끊깁니다. 사용자 · 공유 폴더 · 포트는 그대로입니다."
+                : "설치하는 동안 서버가 잠깐 멈추고 접속한 기기의 전송이 끊깁니다. 내가 보내고 받는 파일이 있으면 모두 끝난 뒤에 설치합니다. 사용자 · 공유 폴더 · 저장한 사이트는 그대로입니다.";
+            Kit.Meta.UpdateEn = Roles.Name == "client" ? "If you are sending or receiving files, it waits until they finish. Saved sites and remembered servers are kept."
+                : Roles.Name == "server" ? "The server pauses briefly while this installs, and devices connected to it are cut off. Users, shared folders and ports are kept."
+                : "The server pauses briefly while this installs, and devices connected to it are cut off. If you are sending or receiving files, it waits until they finish. Users, shared folders and saved sites are kept.";
+        }
+
+        /// <summary>role [client|server|both]: 이 PC 에서 쓸 기능 보기 · 바꾸기</summary>
+        static int RoleCmd(List<string> a)
+        {
+            string want = a.Count > 0 ? a[0].ToLowerInvariant() : null;
+            if (want != null && want != "client" && want != "server" && want != "both") { Cli.Err("role client | server | both"); return 2; }
+            string err = null;
+            if (want != null && (want != Roles.Name || Roles.Pending))
+            {
+                bool s = want != "client", c = want != "server";
+                if (Roles.Server && !s && LocalLink.Up && !Cli.Confirm("서버가 켜져 있습니다. 접속한 기기는 끊깁니다. 서버 기능을 끌까요?")) { Cli.Err("바꾸지 않았습니다."); return 1; }
+                Roles.Switch(s, c, false, out err); Roles.Asked();
+            }
+            var left = Roles.Left();
+            if (Cli.Json) { Cli.JsonOut(MiniJson.O("role", Roles.Name, "server", Roles.Server, "client", Roles.Client, "pending", left)); return 0; }
+            Cli.Out(I18n.T("쓰는 기능") + ": " + I18n.T(Roles.Label(Roles.Name)));
+            if (want == null) Cli.Out("  sncnow role client | server | both");
+            if (left.Count > 0) Cli.Out(I18n.F(Roles.Server ? "전에 쓰던 것 중 관리자 권한이 필요해 되돌리지 못한 것: {0}. 관리자 터미널에서 같은 명령을 한 번 더 실행하거나 SNCNow 창을 여세요." : "관리자 권한이 필요해 아직 남은 것: {0}. 관리자 터미널에서 같은 명령을 한 번 더 실행하거나 SNCNow 창을 여세요.",
+                string.Join(", ", left.Select(x => I18n.T(x == "firewall" ? "방화벽 규칙" : "자동 실행")))));
+            else if (err != null) Cli.Err(err);
+            return 0;
+        }
 
         static int CliMain(string[] argv)
         {
@@ -80,12 +127,14 @@ namespace SNCNow
             {
                 if (cmd == "server")
                 {
-                    if (a.Count == 0) return Status();
+                    if (a.Count == 0) return Roles.Server ? Status() : RoleOff(true);
                     cmd = a[0].ToLowerInvariant(); a.RemoveAt(0);
+                    if ((cmd == "on" || cmd == "off") && !Roles.Server) return RoleOff(true);
                     if (cmd == "on" || cmd == "off") return Power(cmd == "on");
                     if (!ServerVerbs.Contains(cmd) && !new[] { "lab", "labs", "version", "help" }.Contains(cmd)) { Cli.Err(I18n.F("알 수 없는 명령: {0}", "server " + cmd)); Help(); return 2; }
                 }
-                if (ServerVerbs.Contains(cmd)) return ServerCmd(cmd, a);
+                if (ServerVerbs.Contains(cmd)) return Roles.Server || _admin ? ServerCmd(cmd, a) : RoleOff(true);
+                if (ClientVerbs.Contains(cmd) && !Roles.Client) return RoleOff(false);
                 switch (cmd)
                 {
                     case "ls": case "dir": case "list": return Ls(a);
@@ -99,6 +148,8 @@ namespace SNCNow
                     case "trust": return TrustCmd(a);
                     case "lab": case "labs": return LabCmd(a);
                     case "import": return ImportCmd(a);
+                    case "role": case "roles": return RoleCmd(a);
+                    case "role-system": return !Sys.Elevated && !Cli.NeedAdmin() ? 1 : Roles.RunSystem(a.Count > 0 && a[0] == "on", a.Contains("--task"), a.Contains("--firewall")) ? 0 : 1;
                     case "stop-old": return !Cli.NeedAdmin() ? 1 : OldApps.StopNow(Cli.Flag(a, "--no-autostart"));
                     case "network-private": if (!Cli.NeedAdmin()) return 1; if (Sys.SetPrivate(out var pe)) return 0; Cli.Err(pe); return 1;
                     case "version": Cli.Out("SNCNow " + Kit.Version); return 0;
@@ -161,7 +212,13 @@ namespace SNCNow
             if (sd != null) OldApps.ImportServer(sd);
             if (cd != null) OldApps.ImportClient(cd, sd != null);
             Cli.Out(I18n.T("가져왔습니다. 옛 앱의 파일은 그대로 두었습니다."));
-            if (Hub.Config.On && !LocalLink.Up) foreach (var b in OldApps.Busy(Hub.Config)) Cli.Err(I18n.F("{0} 포트 {1} 을(를) 다른 프로그램이 쓰고 있습니다.", b.name, b.port));
+            if (Roles.Ask && Hub.Config.Users.Count + Sites.All.Count > 0)
+            {
+                Roles.Fit(sd != null, cd != null);   // 처음 쓰는 PC: 쓰던 앱에 맞춤
+                Cli.Out(I18n.F("쓰던 앱에 맞춰 정했습니다 — 쓰는 기능: {0}. 바꾸려면: sncnow role client | server | both", I18n.T(Roles.Label(Roles.Name))));
+            }
+            else { if (sd != null && !Roles.Server) Cli.Out(Roles.ServerOff); if (cd != null && !Roles.Client) Cli.Out(Roles.ClientOff); }
+            if (Roles.Server && Hub.Config.On && !LocalLink.Up) foreach (var b in OldApps.Busy(Hub.Config)) Cli.Err(I18n.F("{0} 포트 {1} 을(를) 다른 프로그램이 쓰고 있습니다.", b.name, b.port));
             return 0;
         }
 
@@ -204,6 +261,8 @@ namespace SNCNow
             void H(string c, string d) => Cli.Out("  " + c.PadRight(52) + (c.Length >= 52 && d.Length > 0 ? "\n" + new string(' ', 54) : "") + I18n.T(d));
             Cli.Out("SNCNow " + Kit.Version + " — " + I18n.T("파일 서버와 파일 전송을 한 앱에서"));
             Cli.Out("");
+            if (!Roles.Client) Cli.Out(Roles.ClientOff);
+            else {
             Cli.Out(I18n.T("파일 전송") + ": SNCNow <" + I18n.T("명령") + "> <" + I18n.T("주소 또는 사이트 이름") + "> …");
             H("ls <target> [path]", "원격 폴더 목록");
             H("get <target> <remote-path>… [--to DIR]", "받기 (폴더는 통째로)");
@@ -216,7 +275,10 @@ namespace SNCNow
             H("trust list | trust del <key>", "기억한 서버 키 · 인증서");
             Cli.Out("  target = sftp://user@host[:port][/path] | ftp:// | ftpes:// | ftps:// | dav:// | davs:// | now://host | \\\\host\\share | " + I18n.T("사이트 이름") + " | \"" + I18n.T("이 PC") + "\" (this-pc)");
             Cli.Out("  --password P (" + I18n.T("또는 환경 변수") + " SNCNOW_PASSWORD)  --key FILE (SFTP)  --parallel N  --overwrite | --resume | --skip | --newer");
+            }
             Cli.Out("");
+            if (!Roles.Server) Cli.Out(Roles.ServerOff);
+            else {
             Cli.Out(I18n.T("서버") + ": SNCNow server <" + I18n.T("명령") + ">   (" + I18n.T("'server' 는 빼도 됨") + ")");
             H("server on | off", "서버 켜기 · 끄기 (창이 켜져 있으면 바로 적용)");
             H("server serve", "설정대로 서버를 켜고 이 창에서 실행 (Ctrl+C 로 끝)");
@@ -240,9 +302,11 @@ namespace SNCNow
             H("server firewall status | on | off", "Windows 방화벽 허용 (관리자)");
             H("server nowlink pair [--user U] | unpair | status", "이 PC 에 따로 설치한 ClientNow 를 비밀번호 없이 연결");
             H("server fingerprint | log [-n 50] | selftest", "지문 · 최근 활동 · 암호 구현 점검");
+            }
             Cli.Out("");
             H("import [--server DIR] [--client DIR]", "옛 ServerNow · ClientNow 설정 복사해 오기");
             H("lab list | lab on|off <name> | lab revert-all", "실험실 (불안정할 수 있음)");
+            H("role [client | server | both]", "이 PC 에서 쓸 기능 보기 · 고르기 (설정은 지우지 않음)");
             H("version | help", "");
             Cli.Out(I18n.T("공통 옵션") + ": --json  -q  -y (" + I18n.T("처음 보는 서버 키를 묻지 않고 받아들임") + ")");
         }
