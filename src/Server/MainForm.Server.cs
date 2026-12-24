@@ -707,7 +707,7 @@ namespace SNCNow
             }
 
             // ── NowLink: 이 PC 의 ClientNow 를 비밀번호 없이 (토큰은 이 PC(127.0.0.1)에서만 통함) ──
-            var lk = new TCard("따로 설치한 ClientNow 연결 (NowLink)", "SNCNow 끼리는 필요 없습니다. 따로 설치한 ClientNow 를 쓸 때만, 비밀번호 없이 이 서버에 들어오게 합니다.");
+            var lk = new TCard("따로 설치한 ClientNow 연결 (NowLink)", "SyncPier 끼리는 필요 없습니다. 따로 설치한 ClientNow 를 쓸 때만, 비밀번호 없이 이 서버에 들어오게 합니다.");
             var linked = _demo ? Hub.Config.Users.FirstOrDefault() : Hub.NowLinkUser;
             string cli = _demo ? "ClientNow.exe" : NowPair.FindExe("ClientNow");
             Full(lk, L.Text(linked != null ? I18n.F("연결됨 — 사용자 {0}", linked.Name) : I18n.T("아직 연결하지 않았습니다"), false, 760));
@@ -770,7 +770,7 @@ namespace SNCNow
 
         static string UpnpText(ServerConfig c)
         {
-            if (_demo || !c.Upnp) return I18n.T("꺼짐 — 열 서버") + ": " + string.Join(", ", (c.UpnpWhat ?? "").Split(',').Where(k => k.Length > 0).Select(k => I18n.T(Upnp.KindLabel(k)))) + " · " + I18n.T("FTP 는 열지 않음") + " · CLI: sncnow server upnp";
+            if (_demo || !c.Upnp) return I18n.T("꺼짐 — 열 서버") + ": " + string.Join(", ", (c.UpnpWhat ?? "").Split(',').Where(k => k.Length > 0).Select(k => I18n.T(Upnp.KindLabel(k)))) + " · " + I18n.T("FTP 는 열지 않음") + " · CLI: syncpier server upnp";
             if (c.LanOnly) return I18n.T("'같은 네트워크에서만' 이 켜져 있어 포트를 열지 않았습니다");
             return Upnp.Status.Length == 0 ? I18n.T("공유기에 포트를 여는 중…") : Upnp.Status + (Upnp.External.Length > 0 ? " · " + I18n.T("바깥 주소") + " " + Upnp.External : "");
         }
@@ -824,7 +824,7 @@ namespace SNCNow
             var s3 = Hub.Open("WebDAV", new System.Net.IPEndPoint(System.Net.IPAddress.Parse("192.168.0.42"), 50211), null); s3.User = "family"; s3.Down = 18_874_368; s3.Doing = "GET /Movies/Trip.mp4"; s3.Since = DateTime.Now.AddMinutes(-2);
             void E(int min, string p, string u, string ip, string t) { lock (Hub.Events) Hub.Events.Add(new Hub.Ev { At = DateTime.Now.AddMinutes(-min), Proto = p, User = u, Remote = ip, Text = t }); }
             E(31, "SFTP", "family", "192.168.0.35", "로그인 (OpenSSH_9.5)"); E(29, "SFTP", "family", "192.168.0.35", "다운로드 /Photos/2026/Jeju/IMG_2041.HEIC (3.2 MB)");
-            E(20, "FTP", "guest", "192.168.0.50", "로그인 실패"); E(12, "NOW", "laptop", "192.168.0.21", "로그인 (SNCNow 1.0.0)");
+            E(20, "FTP", "guest", "192.168.0.50", "로그인 실패"); E(12, "NOW", "laptop", "192.168.0.21", "로그인 (SyncPier 1.0.0)");
             E(9, "NOW", "laptop", "192.168.0.21", "업로드 /Work/render-final.mov (1.2 GB)"); E(3, "WebDAV", "family", "192.168.0.42", "다운로드 /Movies/Trip.mp4 (2.1 GB)");
             E(1, "SFTP", "family", "192.168.0.35", "업로드 /Photos/2026/Jeju/notes.txt (4 KB)");
             _shares = new List<Sys.Share> { new Sys.Share { Name = "Photos", Path = @"D:\Photos", Access = "Everyone (R)" }, new Sys.Share { Name = "Work", Path = @"D:\Work", Access = "studio (R/W)" } };

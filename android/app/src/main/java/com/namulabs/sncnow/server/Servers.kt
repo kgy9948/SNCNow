@@ -21,7 +21,7 @@ object Discovery {
      */
     fun reply(name: String, host: String, ver: String, davPort: Int, ftpPort: Int): String =
         "{\"name\":${js(name)},\"host\":${js(host)},\"ver\":${js(ver)},\"now\":0,\"sftp\":0," +
-            "\"ftp\":$ftpPort,\"dav\":$davPort,\"davTls\":false,\"ftpTls\":false,\"web\":$davPort,\"os\":\"android\",\"app\":\"SNCNow\"}"
+            "\"ftp\":$ftpPort,\"dav\":$davPort,\"davTls\":false,\"ftpTls\":false,\"web\":$davPort,\"os\":\"android\",\"app\":\"SyncPier\"}"
 
     @Volatile private var sock: DatagramSocket? = null
 

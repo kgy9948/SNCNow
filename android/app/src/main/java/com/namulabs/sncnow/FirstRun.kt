@@ -378,7 +378,7 @@ private fun StepFind(done: MutableList<String>) {
     }
     Card {
         Title(t("같은 네트워크에서 찾기", "Find on the same network"))
-        Sub(t("같은 Wi-Fi 에서 켜져 있는 SNCNow · ServerNow (PC · Android) 를 찾아 사이트로 저장합니다 (선택).", "Finds SNCNow · ServerNow (PC · Android) running on the same Wi-Fi and saves it as a site (optional)."))
+        Sub(t("같은 Wi-Fi 에서 켜져 있는 SyncPier · ServerNow (PC · Android) 를 찾아 사이트로 저장합니다 (선택).", "Finds SyncPier · ServerNow (PC · Android) running on the same Wi-Fi and saves it as a site (optional)."))
         Button({ round++ }, enabled = round == 0 || found != null, shape = Btn) { Text(if (round == 0) t("찾기", "Search") else t("다시 찾기", "Search again")) }
         val f = found
         when {
@@ -386,8 +386,8 @@ private fun StepFind(done: MutableList<String>) {
             f == null -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp); Text(t("찾는 중… (UDP 7981)", "Searching… (UDP 7981)"), color = p.sub)
             }
-            f.isEmpty() -> Sub(t("찾지 못했습니다. 같은 Wi-Fi 인지, 그 기기의 SNCNow · ServerNow 서버가 켜져 있는지 확인하세요.",
-                "Nothing found. Check that you are on the same Wi-Fi and that SNCNow · ServerNow on the other device is running."))
+            f.isEmpty() -> Sub(t("찾지 못했습니다. 같은 Wi-Fi 인지, 그 기기의 SyncPier · ServerNow 서버가 켜져 있는지 확인하세요.",
+                "Nothing found. Check that you are on the same Wi-Fi and that SyncPier · ServerNow on the other device is running."))
             else -> f.forEach { s ->
                 Surface(shape = CardShape, color = p.surface, border = BorderStroke(1.dp, p.border)) {
                     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

@@ -22,11 +22,11 @@ namespace SNCNow
             SimSys.Begin();
             Kit.Meta = new AppMeta
             {
-                Name = "SNCNow", Repo = "kgy9948/SNCNow", Brand = Color.FromArgb(0x2F, 0x7B, 0xD0),
+                Name = "SyncPier", OldNames = new[] { "SNCNow" }, Repo = "kgy9948/SyncPier", Brand = Color.FromArgb(0x1F, 0x5B, 0xD8), BrandDark = Color.FromArgb(0x69, 0x93, 0xEA),
                 DescKo = "파일 서버와 파일 전송을 한 앱에서", DescEn = "File server and file transfer in one app",
                 UpdateKo = "설치하는 동안 서버가 잠깐 멈추고 접속한 기기의 전송이 끊깁니다. 내가 보내고 받는 파일이 있으면 모두 끝난 뒤에 설치합니다. 사용자 · 공유 폴더 · 저장한 사이트는 그대로입니다.",
                 UpdateEn = "The server pauses briefly while this installs, and devices connected to it are cut off. If you are sending or receiving files, it waits until they finish. Users, shared folders and saved sites are kept.",
-                NeedsAdmin = false, ExtraThemes = true, Cli = true, Auto = Sys.Auto,
+                NeedsAdmin = false, ExtraThemes = true, Cli = true, TrayArg = "--autostart normal", Auto = Sys.Auto,
             };
             Transport.Log = Kit.Log;
             if (Updater.HandleApplyUpdate(args)) return 0;
@@ -85,7 +85,7 @@ namespace SNCNow
         /// <summary>꺼 둔 기능의 명령: 쉬운 말로 알리고 켜는 방법까지</summary>
         static int RoleOff(bool server)
         {
-            if (Cli.Json) Cli.JsonOut(MiniJson.O("ok", false, "error", server ? "server-disabled" : "client-disabled", "role", Roles.Name, "message", I18n.T(server ? Roles.ServerOff : Roles.ClientOff), "fix", "sncnow role both"));
+            if (Cli.Json) Cli.JsonOut(MiniJson.O("ok", false, "error", server ? "server-disabled" : "client-disabled", "role", Roles.Name, "message", I18n.T(server ? Roles.ServerOff : Roles.ClientOff), "fix", "syncpier role both"));
             else Cli.Err(server ? Roles.ServerOff : Roles.ClientOff);
             return 1;
         }
@@ -117,8 +117,8 @@ namespace SNCNow
             var left = Roles.Left();
             if (Cli.Json) { Cli.JsonOut(MiniJson.O("role", Roles.Name, "server", Roles.Server, "client", Roles.Client, "pending", left)); return 0; }
             Cli.Out(I18n.T("쓰는 기능") + ": " + I18n.T(Roles.Label(Roles.Name)));
-            if (want == null) Cli.Out("  sncnow role client | server | both");
-            if (left.Count > 0) Cli.Out(I18n.F(Roles.Server ? "전에 쓰던 것 중 관리자 권한이 필요해 되돌리지 못한 것: {0}. 관리자 터미널에서 같은 명령을 한 번 더 실행하거나 SNCNow 창을 여세요." : "관리자 권한이 필요해 아직 남은 것: {0}. 관리자 터미널에서 같은 명령을 한 번 더 실행하거나 SNCNow 창을 여세요.",
+            if (want == null) Cli.Out("  syncpier role client | server | both");
+            if (left.Count > 0) Cli.Out(I18n.F(Roles.Server ? "전에 쓰던 것 중 관리자 권한이 필요해 되돌리지 못한 것: {0}. 관리자 터미널에서 같은 명령을 한 번 더 실행하거나 SyncPier 창을 여세요." : "관리자 권한이 필요해 아직 남은 것: {0}. 관리자 터미널에서 같은 명령을 한 번 더 실행하거나 SyncPier 창을 여세요.",
                 string.Join(", ", left.Select(x => I18n.T(x == "firewall" ? "방화벽 규칙" : "자동 실행")))));
             else if (err != null) Cli.Err(err);
             return 0;
@@ -161,7 +161,7 @@ namespace SNCNow
                     case "unregister" when _admin: Unregister(); return 0;
                     case "stop-old": return !Cli.NeedAdmin() ? 1 : OldApps.StopNow(Cli.Flag(a, "--no-autostart"));
                     case "network-private": if (!Cli.NeedAdmin()) return 1; if (Sys.SetPrivate(out var pe)) return 0; Cli.Err(pe); return 1;
-                    case "version": Cli.Out("SNCNow " + Kit.Version); return 0;
+                    case "version": Cli.Out("SyncPier " + Kit.Version); return 0;
                     case "help": Help(); return 0;
                     default: Cli.Err(I18n.F("알 수 없는 명령: {0}", cmd)); Help(); return 2;
                 }
@@ -193,7 +193,7 @@ namespace SNCNow
         static int Power(bool on)
         {
             Hub.Config.On = on; Hub.Config.Save();
-            Cli.Out(I18n.T("서버") + ": " + OnOff(on) + (on && !LocalLink.Up ? "   (" + I18n.T("SNCNow 창이 켜져 있으면 바로, 아니면 열 때 켜집니다. 이 창에서 켜려면 SNCNow server serve") + ")" : ""));
+            Cli.Out(I18n.T("서버") + ": " + OnOff(on) + (on && !LocalLink.Up ? "   (" + I18n.T("SyncPier 창이 켜져 있으면 바로, 아니면 열 때 켜집니다. 이 창에서 켜려면 SyncPier server serve") + ")" : ""));
             return 0;
         }
 
@@ -217,14 +217,14 @@ namespace SNCNow
             var p = OldApps.Look(sd, cd);
             if (sd != null) Cli.Out("ServerNow: " + sd + " — " + I18n.F("사용자 {0}명 · 폴더 {1}개", p.Users, p.Folders));
             if (cd != null) Cli.Out("ClientNow: " + cd + " — " + I18n.F("사이트 {0}개", p.Sites));
-            if (sd != null && Hub.Config.Users.Count > 0 && !Cli.Confirm("지금 SNCNow 의 사용자 · 서버 설정을 ServerNow 것으로 바꿀까요?")) return 1;
+            if (sd != null && Hub.Config.Users.Count > 0 && !Cli.Confirm("지금 SyncPier 의 사용자 · 서버 설정을 ServerNow 것으로 바꿀까요?")) return 1;
             if (sd != null) OldApps.ImportServer(sd);
             if (cd != null) OldApps.ImportClient(cd, sd != null);
             Cli.Out(I18n.T("가져왔습니다. 옛 앱의 파일은 그대로 두었습니다."));
             if (Roles.Ask && Hub.Config.Users.Count + Sites.All.Count > 0)
             {
                 Roles.Fit(sd != null, cd != null);   // 처음 쓰는 PC: 쓰던 앱에 맞춤
-                Cli.Out(I18n.F("쓰던 앱에 맞춰 정했습니다 — 쓰는 기능: {0}. 바꾸려면: sncnow role client | server | both", I18n.T(Roles.Label(Roles.Name))));
+                Cli.Out(I18n.F("쓰던 앱에 맞춰 정했습니다 — 쓰는 기능: {0}. 바꾸려면: syncpier role client | server | both", I18n.T(Roles.Label(Roles.Name))));
             }
             else { if (sd != null && !Roles.Server) Cli.Out(Roles.ServerOff); if (cd != null && !Roles.Client) Cli.Out(Roles.ClientOff); }
             if (Roles.Server && Hub.Config.On && !LocalLink.Up) foreach (var b in OldApps.Busy(Hub.Config)) Cli.Err(I18n.F("{0} 포트 {1} 을(를) 다른 프로그램이 쓰고 있습니다.", b.name, b.port));
@@ -250,7 +250,7 @@ namespace SNCNow
                 if (sub == "on" && it.Confirm != null && !Cli.Confirm(I18n.T(it.Confirm))) return 1;
                 var err = Labs.Turn(it, sub == "on");
                 if (err != null) { Cli.Err(I18n.T(err)); return 1; }
-                Cli.Out(it.Key + " = " + OnOff(sub == "on") + (it.Sys ? "" : "  (" + I18n.T("실행 중인 SNCNow 는 다시 시작하면 따릅니다") + ")"));
+                Cli.Out(it.Key + " = " + OnOff(sub == "on") + (it.Sys ? "" : "  (" + I18n.T("실행 중인 SyncPier 는 다시 시작하면 따릅니다") + ")"));
                 return 0;
             }
             if (sub == "revert-all" || sub == "reset")
@@ -268,11 +268,11 @@ namespace SNCNow
         static void Help()
         {
             void H(string c, string d) => Cli.Out("  " + c.PadRight(52) + (c.Length >= 52 && d.Length > 0 ? "\n" + new string(' ', 54) : "") + I18n.T(d));
-            Cli.Out("SNCNow " + Kit.Version + " — " + I18n.T("파일 서버와 파일 전송을 한 앱에서"));
+            Cli.Out("SyncPier " + Kit.Version + " — " + I18n.T("파일 서버와 파일 전송을 한 앱에서"));
             Cli.Out("");
             if (!Roles.Client) Cli.Out(Roles.ClientOff);
             else {
-            Cli.Out(I18n.T("파일 전송") + ": SNCNow <" + I18n.T("명령") + "> <" + I18n.T("주소 또는 사이트 이름") + "> …");
+            Cli.Out(I18n.T("파일 전송") + ": SyncPier <" + I18n.T("명령") + "> <" + I18n.T("주소 또는 사이트 이름") + "> …");
             H("ls <target> [path]", "원격 폴더 목록");
             H("get <target> <remote-path>… [--to DIR]", "받기 (폴더는 통째로)");
             H("put <target> <local-path>… [--to PATH]", "올리기 (폴더는 통째로)");
@@ -280,7 +280,7 @@ namespace SNCNow
             H("mv <target> <from> <to>", "이름 바꾸기 · 옮기기");
             H("sites [list] | add <name> <url> [--save-password]", "저장한 사이트");
             H("sites del <name> | import <nowlink.json> | has-local", "지우기 · NowLink 가져오기 · 이 PC 서버가 있는지");
-            H("discover", "같은 네트워크의 SNCNow · ServerNow 찾기");
+            H("discover", "같은 네트워크의 SyncPier · ServerNow 찾기");
             H("trust list | trust del <key>", "기억한 서버 키 · 인증서");
             Cli.Out("  target = sftp://user@host[:port][/path] | ftp:// | ftpes:// | ftps:// | dav:// | davs:// | now://host | \\\\host\\share | " + I18n.T("사이트 이름") + " | \"" + I18n.T("이 PC") + "\" (this-pc)");
             Cli.Out("  --password P (" + I18n.T("또는 환경 변수") + " SNCNOW_PASSWORD)  --key FILE (SFTP)  --parallel N  --overwrite | --resume | --skip | --newer");
@@ -288,7 +288,7 @@ namespace SNCNow
             Cli.Out("");
             if (!Roles.Server) Cli.Out(Roles.ServerOff);
             else {
-            Cli.Out(I18n.T("서버") + ": SNCNow server <" + I18n.T("명령") + ">   (" + I18n.T("'server' 는 빼도 됨") + ")");
+            Cli.Out(I18n.T("서버") + ": SyncPier server <" + I18n.T("명령") + ">   (" + I18n.T("'server' 는 빼도 됨") + ")");
             H("server on | off", "서버 켜기 · 끄기 (창이 켜져 있으면 바로 적용)");
             H("server serve", "설정대로 서버를 켜고 이 창에서 실행 (Ctrl+C 로 끝)");
             H("server status", "프로토콜 · 포트 · 사용자 · 주소");

@@ -1,5 +1,5 @@
 """쓸 기능(서버 · 클라이언트) 시험: 명령줄 · 저장 · 중간에 꺼짐 · 가져오기 · 1.0.0 에서 업데이트.
-  python tests/roles.py <SNCNow 폴더> <작업 폴더> <옛 ServerNow 폴더> <옛 ClientNow 폴더> [SNCNow 1.0.0 폴더]
+  python tests/roles.py <SyncPier 폴더> <작업 폴더> <옛 ServerNow 폴더> <옛 ClientNow 폴더> [SyncPier(SNCNow) 1.0.0 폴더]
 작업 스케줄러 · 방화벽 · 관리자 확인은 SNCNOW_SIM 의 가짜 파일로만 (실제 Windows 는 읽지도 바꾸지도 않음), 서버는 127.0.0.1 에만."""
 import hashlib, http.server, json, os, re, shutil, socket, subprocess, sys, threading, time
 sys.stdout.reconfigure(encoding="utf-8")
@@ -11,16 +11,16 @@ def _legacy(exe): return '<?xml version="1.0" encoding="UTF-16"?><Task xmlns="ht
 def _auto(f): return os.path.splitext(f)[0] + ".auto.json"
 def sim_put(f, k):   # task · run 은 자동 실행 흉내 파일로 (1.1.0 이 만들던 모양), 나머지는 그대로
     a = {}; t, r = k.pop("task", ""), k.pop("run", "")
-    if t: a["task:NAMU.LABS\\SNCNow"] = t if t.startswith("<?xml") else _legacy(t)
-    if r: a["run:SNCNow"] = r if r.startswith('"') else '"%s" --tray' % r
+    if t: a["task:NAMU.LABS\\SyncPier"] = t if t.startswith("<?xml") else _legacy(t)
+    if r: a["run:SyncPier"] = r if r.startswith('"') else '"%s" --tray' % r
     json.dump(k, open(f, "w", encoding="utf-8")); json.dump(a, open(_auto(f), "w", encoding="utf-8"))
 def sim_get(f, raw=False):   # raw = 다시 넣을 수 있는 그대로
-    w = json.load(open(f, encoding="utf-8")); a = json.load(open(_auto(f), encoding="utf-8")) if os.path.exists(_auto(f)) else {}; t, r = a.get("task:NAMU.LABS\\SNCNow", ""), a.get("run:SNCNow", "")
+    w = json.load(open(f, encoding="utf-8")); a = json.load(open(_auto(f), encoding="utf-8")) if os.path.exists(_auto(f)) else {}; t, r = a.get("task:NAMU.LABS\\SyncPier", ""), a.get("run:SyncPier", "")
     if raw: return dict(w, task=t, run=r)
     m = re.search(r"<Command>(.*?)</Command>", t); return dict({"firewall": ""}, **dict(w, task=m.group(1).strip('"') if m else "", run=r.split('"')[1] if r else "", runcmd=r, xml=t))
 class PC:
-    """포터블 SNCNow 한 벌 + 가짜 Windows"""
-    def __init__(s, n, src=None, exe="SNCNow.exe"):
+    """포터블 SyncPier 한 벌 + 가짜 Windows"""
+    def __init__(s, n, src=None, exe="SyncPier.exe"):
         s.d = os.path.join(work, n); shutil.rmtree(s.d, True); shutil.copytree(src or new, s.d, ignore=shutil.ignore_patterns("data")); open(s.d + "/portable.txt", "w").close(); os.makedirs(s.d + "/data")
         s.exe = os.path.join(s.d, exe); s.simf = os.path.join(work, n + "-sim.json"); s.sim(); s.env = dict(os.environ, SNCNOW_BIND="127.0.0.1", SNCNOW_SIM=s.simf, SNCNOW_PASSWORD="", CLIENTNOW_PASSWORD="")
     def sim(s, **k): sim_put(s.simf, k)
@@ -64,8 +64,8 @@ def cut():
 ck("접속해 있던 기기도 끊김", cut()); k.close()
 ck("설정은 그대로 (사용자 · 폴더 · 사이트)", a.snap("server.json", "sites.json") == keep)
 for v in (["server", "serve"], ["serve"], ["server", "on"], ["server"], ["status"], ["user", "list"], ["autostart", "status"], ["upnp", "status"]):
-    c, o = a.run(*v); ck("꺼 둔 서버 명령: " + " ".join(v), c == 1 and "서버 기능을 꺼 두었습니다" in o and "sncnow role both" in o and not up(44013), (c, o))
-c, o = a.run("status", "--json"); r = json.loads(o); ck("--json 으로도 이유 · 켜는 법", c == 1 and r["error"] == "server-disabled" and r["fix"] == "sncnow role both", o)
+    c, o = a.run(*v); ck("꺼 둔 서버 명령: " + " ".join(v), c == 1 and "서버 기능을 꺼 두었습니다" in o and "syncpier role both" in o and not up(44013), (c, o))
+c, o = a.run("status", "--json"); r = json.loads(o); ck("--json 으로도 이유 · 켜는 법", c == 1 and r["error"] == "server-disabled" and r["fix"] == "syncpier role both", o)
 ck("클라이언트 명령은 됨", a.run("sites", "--json")[0] == 0 and a.run("trust", "list")[0] == 0)
 c, o = a.run("help"); ck("도움말에 꺼 둔 쪽은 없음", c == 0 and "server mount add" not in o and "discover" in o and "role [client" in o, o)
 ck("가짜 Windows 는 아직 그대로 (관리자 확인 없이 못 바꿈)", a.win()["task"] == a.exe and a.win()["firewall"] == a.exe)
@@ -102,7 +102,7 @@ for at in ("saved", "stopped"):
     x.admin("role", "both"); ck(at + " 이어서 되돌림", x.win()["run"] == x.exe and x.win()["firewall"] == x.exe and x.role()["autostart"] == "", (x.win(), x.role()))
 
 # 6. 이 앱이 만들지 않은 것은 건드리지 않음
-y = PC("r6"); other = r"C:\Other\SNCNow\SNCNow.exe"; y.sim(task=other, firewall=other); y.admin("role", "client"); ck("다른 폴더의 SNCNow 것은 그대로", y.win()["task"] == other and y.win()["firewall"] == other and not y.role()["cleanup"] and y.role()["autostart"] == "", (y.win(), y.role()))
+y = PC("r6"); other = r"C:\Other\SNCNow\SNCNow.exe"; y.sim(task=other, firewall=other); y.admin("role", "client"); ck("다른 폴더의 SyncPier 것은 그대로", y.win()["task"] == other and y.win()["firewall"] == other and not y.role()["cleanup"] and y.role()["autostart"] == "", (y.win(), y.role()))
 # 7. 공유기에 연 포트 (기록이 남은 채 꺼진 경우)
 hits = []
 class GW(http.server.BaseHTTPRequestHandler):
@@ -117,7 +117,7 @@ open(y.data("role.json"), "w").write("{"); c, o = y.run("role", "--json"); ck("r
 # 9. 옛 앱에서 옮겨 옴: 쓰던 앱에 맞춤
 S, C = PC("r_srv", osrv, "ServerNow.exe"), PC("r_cli", ocli, "ClientNow.exe"); S.run("user", "add", "old", "--password", "pass-123", "--path", share); C.run("sites", "add", "NAS", "\\\\nas\\media")
 for args, want in ((["--server", S.d], "server"), (["--client", C.d], "client"), (["--server", S.d, "--client", C.d], "both")):
-    z = PC("r9"); c, o = z.run("import", *args, "-y"); ck("가져오기 → " + want, c == 0 and json.loads(z.run("role", "--json")[1])["role"] == want and not z.role()["ask"] and "sncnow role" in o, (o, z.role()))
+    z = PC("r9"); c, o = z.run("import", *args, "-y"); ck("가져오기 → " + want, c == 0 and json.loads(z.run("role", "--json")[1])["role"] == want and not z.role()["ask"] and "syncpier role" in o, (o, z.role()))
 z = PC("r9b"); json.dump({"firstrun.done": True}, open(z.data("settings.json"), "w")); z.run("import", "--client", C.d, "-y"); ck("이미 쓰던 PC 는 가져와도 그대로 둘 다", z.role()["server"] and z.role()["client"], z.role())
 
 # 10. 1.0.0 에서 업데이트

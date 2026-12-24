@@ -91,17 +91,17 @@ class ServerService : Service() {
             .setContentIntent(open)
             .setOngoing(true)
             .setShowWhen(false)
-            .setColor(0xFF2F7BD0.toInt())
+            .setColor(0xFF1F5BD8.toInt())
             .addAction(Notification.Action.Builder(null, t("끄기", "Stop"), stop).build())
             .build()
     }
 
     @Suppress("DEPRECATION")
     private fun acquireLocks() {
-        if (wake == null) wake = (getSystemService(POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "SNCNow:server").apply { setReferenceCounted(false); acquire() }
+        if (wake == null) wake = (getSystemService(POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "SyncPier:server").apply { setReferenceCounted(false); acquire() }
         val wm = applicationContext.getSystemService(WIFI_SERVICE) as WifiManager
-        if (wifi == null) wifi = wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "SNCNow:wifi").apply { setReferenceCounted(false); acquire() }
-        if (multicast == null) multicast = wm.createMulticastLock("SNCNow:discovery").apply { setReferenceCounted(false); acquire() }
+        if (wifi == null) wifi = wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "SyncPier:wifi").apply { setReferenceCounted(false); acquire() }
+        if (multicast == null) multicast = wm.createMulticastLock("SyncPier:discovery").apply { setReferenceCounted(false); acquire() }
     }
 
     private fun releaseLocks() {

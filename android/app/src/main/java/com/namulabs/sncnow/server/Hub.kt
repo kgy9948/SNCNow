@@ -35,7 +35,7 @@ data class Config(
 class Access(val user: String, val write: Boolean, val guest: Boolean)
 
 object Auth {
-    const val REALM = "SNCNow"
+    const val REALM = "SyncPier"
     private const val ITER = 120_000
     private val rnd = SecureRandom()
     private val b64 = Base64.getEncoder()

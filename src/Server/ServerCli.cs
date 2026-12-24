@@ -15,8 +15,8 @@ namespace SNCNow
     {
         static int Serve(List<string> a)
         {
-            if (Background.Up) { Cli.Err("로그인하기 전에 켜진 서버가 이미 뒤에서 돌고 있습니다. 끄려면: sncnow server off  (다시 켜려면 server on)"); return 1; }
-            if (Hub.Config.Users.Count == 0) Cli.Out(I18n.T("사용자가 없습니다. 먼저 'SNCNow server user add <이름> --path <폴더>' 로 만드세요."));
+            if (Background.Up) { Cli.Err("로그인하기 전에 켜진 서버가 이미 뒤에서 돌고 있습니다. 끄려면: syncpier server off  (다시 켜려면 server on)"); return 1; }
+            if (Hub.Config.Users.Count == 0) Cli.Out(I18n.T("사용자가 없습니다. 먼저 'SyncPier server user add <이름> --path <폴더>' 로 만드세요."));
             Hub.Logged += e => { if (!Cli.Quiet) Console.WriteLine($"{e.At:HH:mm:ss}  {e.Proto,-9} {e.User,-10} {e.Remote,-15} {I18n.T(e.Text)}"); };
             Servers.Force = true;   // 창의 서버 스위치와 상관없이 이 창에서는 켬
             Servers.Apply();
@@ -65,7 +65,7 @@ namespace SNCNow
                     "autostart", Sys.AutoStart, "background", Background.Up));
                 return 0;
             }
-            Cli.Out(I18n.T("서버") + ": " + OnOff(c.On) + (LocalLink.Up ? " · " + I18n.T("실행 중") : c.On ? " · " + I18n.T("SNCNow 를 열면 켜집니다") : ""));
+            Cli.Out(I18n.T("서버") + ": " + OnOff(c.On) + (LocalLink.Up ? " · " + I18n.T("실행 중") : c.On ? " · " + I18n.T("SyncPier 를 열면 켜집니다") : ""));
             Cli.Table(new[] { I18n.T("프로토콜"), I18n.T("상태"), I18n.T("포트") }, new List<IList<string>>
             {
                 new[] { "SFTP / SCP", OnOff(c.Sftp), c.SftpPort.ToString() },
@@ -306,7 +306,7 @@ namespace SNCNow
                     Cli.Out(I18n.T(UpnpWarning));
                     if (!Cli.Confirm("이해했고 켭니다")) return 1;
                     c.Upnp = true; c.LanOnly = false; c.Save();
-                    Cli.Out(I18n.T("UPnP 를 켰습니다. 실행 중인 SNCNow 가 공유기 포트를 엽니다 ('같은 네트워크에서만' 은 꺼짐)."));
+                    Cli.Out(I18n.T("UPnP 를 켰습니다. 실행 중인 SyncPier 가 공유기 포트를 엽니다 ('같은 네트워크에서만' 은 꺼짐)."));
                     return 0;
                 case "off":
                     c.Upnp = false; c.Save();
@@ -323,7 +323,7 @@ namespace SNCNow
             Cli.Err("upnp status | scan | on | off | ports <list>"); return 2;
         }
 
-        public const string UpnpWarning = "UPnP 로 공유기 포트를 열면 이 PC 가 인터넷에 노출됩니다.\n\n• 인터넷의 누구나 이 PC 의 서버에 접속을 시도할 수 있습니다 (비밀번호 대입 공격 등). 사용자마다 길고 다른 비밀번호를 쓰세요.\n• '같은 네트워크에서만 접속 허용' 이 꺼집니다.\n• FTP 는 열지 않습니다. 암호화되는 SFTP · NOW (또는 HTTPS 로 켠 웹 · WebDAV) 만 여는 것을 권합니다.\n• 공유기 설정이 바뀝니다 — 끄거나, SNCNow 를 끝내거나, 제거하면 연 포트를 닫습니다 (임대 1시간, 20분마다 다시 등록).";
+        public const string UpnpWarning = "UPnP 로 공유기 포트를 열면 이 PC 가 인터넷에 노출됩니다.\n\n• 인터넷의 누구나 이 PC 의 서버에 접속을 시도할 수 있습니다 (비밀번호 대입 공격 등). 사용자마다 길고 다른 비밀번호를 쓰세요.\n• '같은 네트워크에서만 접속 허용' 이 꺼집니다.\n• FTP 는 열지 않습니다. 암호화되는 SFTP · NOW (또는 HTTPS 로 켠 웹 · WebDAV) 만 여는 것을 권합니다.\n• 공유기 설정이 바뀝니다 — 끄거나, SyncPier 를 끝내거나, 제거하면 연 포트를 닫습니다 (임대 1시간, 20분마다 다시 등록).";
 
         static int SmbCmd(List<string> a)
         {
@@ -366,15 +366,15 @@ namespace SNCNow
                     {
                         var name = Cli.Opt(a, "--user");
                         var u = name != null ? c.Find(name) : c.Users.FirstOrDefault(x => x.Enabled);
-                        if (u == null) { Cli.Err(name != null ? I18n.F("그런 사용자가 없습니다: {0}", name) : I18n.T("먼저 사용자를 만드세요 (SNCNow server user add <이름>).")); return 1; }
+                        if (u == null) { Cli.Err(name != null ? I18n.F("그런 사용자가 없습니다: {0}", name) : I18n.T("먼저 사용자를 만드세요 (SyncPier server user add <이름>).")); return 1; }
                         var o = Hub.NowLinkPair(u);
                         if (Cli.Json) Cli.JsonOut(o);
                         else
                         {
                             Cli.Out(I18n.F("NowLink 를 만들었습니다 — 사용자 {0}, now://127.0.0.1:{1}", u.Name, c.NowPort));
-                            Cli.Out(I18n.T("따로 설치한 ClientNow 에 넣으려면 --json 으로 받아 'ClientNow sites import' 에 넘기세요. SNCNow 안에서는 자동으로 이어져 있습니다."));
+                            Cli.Out(I18n.T("따로 설치한 ClientNow 에 넣으려면 --json 으로 받아 'ClientNow sites import' 에 넘기세요. SyncPier 안에서는 자동으로 이어져 있습니다."));
                         }
-                        if (!c.Now) Cli.Err(I18n.T("NOW 서버가 꺼져 있습니다 — SNCNow server set now on"));
+                        if (!c.Now) Cli.Err(I18n.T("NOW 서버가 꺼져 있습니다 — SyncPier server set now on"));
                         return 0;
                     }
                 case "unpair": case "off":
@@ -425,7 +425,7 @@ namespace SNCNow
             for (int i = 0; i < 20; i++) { var (ek, dk) = MlKem768.KeyGen(); var (k1, ct) = MlKem768.Encaps(ek); all &= Hex(MlKem768.Decaps(dk, ct)) == Hex(k1); if (i == 0) { ct[5] ^= 1; all &= Hex(MlKem768.Decaps(dk, ct)) != Hex(k1); } }
             Check("ML-KEM-768 x20 (" + sw.ElapsedMilliseconds / 20 + " ms)", all);
             // 실험실 시스템 튜닝의 백업 · 복원 (임시 키 HKCU\Software\NowTest 에서만, 끝나면 지움)
-            const string tp = @"Software\NowTest\SNCNow";
+            const string tp = @"Software\NowTest\SyncPier";
             try
             {
                 var hk = Microsoft.Win32.Registry.CurrentUser;
@@ -474,7 +474,7 @@ namespace SNCNow
             }) { IsBackground = true };
             srv.Start();
             var fg = new Upnp.Gateway { Control = "http://127.0.0.1:" + ((System.Net.IPEndPoint)fake.LocalEndpoint).Port + "/ctl", Service = "urn:schemas-upnp-org:service:WANIPConnection:1", LocalIp = "192.168.0.6", Name = "fake" };
-            Check("UPnP AddPortMapping (725 → permanent lease)", Upnp.Add(fg, 40022, "SNCNow test") == null && got.Count == 2 && got[1].Contains("<NewLeaseDuration>0<") && got[1].Contains("<NewInternalClient>192.168.0.6<"));
+            Check("UPnP AddPortMapping (725 → permanent lease)", Upnp.Add(fg, 40022, "SyncPier test") == null && got.Count == 2 && got[1].Contains("<NewLeaseDuration>0<") && got[1].Contains("<NewInternalClient>192.168.0.6<"));
             Check("UPnP GetExternalIPAddress", Upnp.ExternalIp(fg) == "203.0.113.5");
             Check("UPnP DeletePortMapping", Upnp.Delete(fg, 40022) == null && got.Count == 4 && got[3].Contains("DeletePortMapping") && got[3].Contains("<NewExternalPort>40022<"));
             fake.Stop();

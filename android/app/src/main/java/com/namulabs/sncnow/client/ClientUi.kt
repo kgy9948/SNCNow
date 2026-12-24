@@ -174,8 +174,8 @@ private fun SitesScreen() {
         if (Store.sites.isEmpty()) item {
             Card {
                 Title(t("저장된 사이트가 없습니다", "No saved sites"))
-                Text(t("'사이트 추가'로 서버를 저장하거나, 같은 Wi-Fi 의 SNCNow · ServerNow (PC · Android) 를 '네트워크에서 찾기'로 찾으세요.",
-                    "Save a server with 'Add site', or find SNCNow · ServerNow (PC · Android) on the same Wi-Fi with 'Find on network'."), color = p.sub, fontSize = 14.sp)
+                Text(t("'사이트 추가'로 서버를 저장하거나, 같은 Wi-Fi 의 SyncPier · ServerNow (PC · Android) 를 '네트워크에서 찾기'로 찾으세요.",
+                    "Save a server with 'Add site', or find SyncPier · ServerNow (PC · Android) on the same Wi-Fi with 'Find on network'."), color = p.sub, fontSize = 14.sp)
             }
         }
         items(Store.sites, key = { it.id }) { s ->
@@ -257,7 +257,7 @@ private fun SiteEditor(orig: Site, isNew: Boolean, onClose: () -> Unit, onConnec
                         if (keyFile.isNotEmpty()) TextButton({ keyFile = "" }) { Text(t("키 빼기", "Remove key")) }
                     }
                 }
-                if (proto == "now") Text(t("PC 의 SNCNow · ServerNow 와 쓰는 가장 빠른 방식입니다 (TLS 암호화). 그 PC 의 서버 설정에 있는 사용자 이름 · 비밀번호로 로그인합니다.", "The fastest way to reach SNCNow · ServerNow on a PC (TLS encrypted). Sign in with a user from that PC's server settings."), fontSize = 13.sp, color = p.sub)
+                if (proto == "now") Text(t("PC 의 SyncPier · ServerNow 와 쓰는 가장 빠른 방식입니다 (TLS 암호화). 그 PC 의 서버 설정에 있는 사용자 이름 · 비밀번호로 로그인합니다.", "The fastest way to reach SyncPier · ServerNow on a PC (TLS encrypted). Sign in with a user from that PC's server settings."), fontSize = 13.sp, color = p.sub)
                 if (proto == "ftp" || proto == "dav") Text(t("암호화되지 않은 연결입니다. 가능하면 SFTP · FTPS · HTTPS 를 쓰세요.", "This connection is not encrypted. Prefer SFTP · FTPS · HTTPS."), fontSize = 13.sp, color = p.warn)
                 Spacer(Modifier.height(8.dp))
             }
@@ -295,8 +295,8 @@ private fun DiscoverDialog(onClose: () -> Unit, onPick: (Site) -> Unit) {
                     f == null -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp); Text(t("찾는 중… (UDP 7981)", "Searching… (UDP 7981)"), color = p.sub)
                     }
-                    f.isEmpty() -> Text(t("찾지 못했습니다. 같은 Wi-Fi 인지, 그 기기의 SNCNow · ServerNow 서버가 켜져 있고 '네트워크에서 찾기'를 허용했는지 확인하세요.",
-                        "Nothing found. Check that you are on the same Wi-Fi and that SNCNow · ServerNow on the other device is running and allows discovery."), color = p.sub)
+                    f.isEmpty() -> Text(t("찾지 못했습니다. 같은 Wi-Fi 인지, 그 기기의 SyncPier · ServerNow 서버가 켜져 있고 '네트워크에서 찾기'를 허용했는지 확인하세요.",
+                        "Nothing found. Check that you are on the same Wi-Fi and that SyncPier · ServerNow on the other device is running and allows discovery."), color = p.sub)
                     else -> f.forEach { s ->
                         Surface(shape = CardShape, color = p.surface, border = BorderStroke(1.dp, p.border)) {
                             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -345,8 +345,8 @@ fun TrustDialog() {
                     Text(t("전에 기억한 지문과 다릅니다. 서버를 다시 설치했거나 인증서를 바꾼 것이 아니라면 누군가 연결을 가로채고 있을 수 있습니다. 확실하지 않으면 연결하지 마세요.",
                         "This differs from the remembered fingerprint. Unless the server was reinstalled or its certificate replaced, someone may be intercepting the connection. If unsure, do not connect."), color = p.bad, fontSize = 14.sp)
                     Text(t("전: ", "Old: ") + a.old, fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = p.sub)
-                } else Text(t("서버의 지문이 서버 쪽 (SNCNow · ServerNow 설정 등) 에 보이는 것과 같은지 확인하세요. 받아들이면 기억하고, 바뀌면 경고합니다.",
-                    "Check that this fingerprint matches the one shown on the server (e.g. SNCNow · ServerNow settings). It will be remembered and you will be warned if it changes."), fontSize = 14.sp, color = p.sub)
+                } else Text(t("서버의 지문이 서버 쪽 (SyncPier · ServerNow 설정 등) 에 보이는 것과 같은지 확인하세요. 받아들이면 기억하고, 바뀌면 경고합니다.",
+                    "Check that this fingerprint matches the one shown on the server (e.g. SyncPier · ServerNow settings). It will be remembered and you will be warned if it changes."), fontSize = 14.sp, color = p.sub)
                 Text((if (changed) t("지금: ", "New: ") else "") + a.fp, fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = p.text)
             }
         },
@@ -406,7 +406,7 @@ fun DownloadCard() {
         Text(Locals.label(ctx), color = p.sub, fontSize = 14.sp)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton({ pick() }, shape = Btn) { Text(t("폴더 고르기", "Choose folder")) }
-            if (Store.downloadTree.isNotEmpty()) TextButton({ Store.saveDownloadTree("") }) { Text(t("기본 (Download/SNCNow)", "Default (Download/SNCNow)")) }
+            if (Store.downloadTree.isNotEmpty()) TextButton({ Store.saveDownloadTree("") }) { Text(t("기본 (Download/SyncPier)", "Default (Download/SyncPier)")) }
         }
     }
 }

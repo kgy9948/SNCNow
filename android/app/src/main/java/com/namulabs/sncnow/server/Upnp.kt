@@ -27,7 +27,7 @@ import java.util.concurrent.TimeUnit
 
 object Upnp {
     const val LEASE = 3600
-    const val DESC = "SNCNow (Android)"
+    const val DESC = "SyncPier (Android)"
     private val SEARCH = listOf(
         "urn:schemas-upnp-org:device:InternetGatewayDevice:1",
         "urn:schemas-upnp-org:device:InternetGatewayDevice:2",

@@ -300,7 +300,7 @@ namespace NowNet
                             if (Encoding.ASCII.GetString(b) != DiscoverMagic) continue;
                             if (Hub.Config.LanOnly && !Hub.IsLan(ep.Address)) continue;
                             var c = Hub.Config;
-                            var info = MiniJson.O("name", c.ServerName, "host", Environment.MachineName, "app", "SNCNow", "ver", Kit.Version,
+                            var info = MiniJson.O("name", c.ServerName, "host", Environment.MachineName, "app", "SyncPier", "ver", Kit.Version,
                                 "now", Servers.Now.Shared ? (double)Servers.Now.Port : 0.0, "sftp", Servers.Ssh.Running ? (double)Servers.Ssh.Port : 0.0,
                                 "ftp", Servers.Ftp.Running ? (double)Servers.Ftp.Port : 0.0, "dav", Servers.Dav.Running ? (double)Servers.Dav.Port : 0.0, "davTls", Servers.Dav.Tls, "ftpTls", true);
                             var r = Encoding.UTF8.GetBytes(MiniJson.Write(info));

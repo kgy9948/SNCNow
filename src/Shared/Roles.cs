@@ -165,8 +165,8 @@ namespace NowNet
 
         // ── 쉬운 말 ──
         public static string Label(string r) => r == "server" ? "서버만" : r == "client" ? "클라이언트만" : "둘 다";
-        public const string ServerOff = "이 PC 에서는 서버 기능을 꺼 두었습니다. 켜려면: sncnow role both  (또는 설정 맨 위의 '서버 기능')";
-        public const string ClientOff = "이 PC 에서는 클라이언트 기능을 꺼 두었습니다. 켜려면: sncnow role both  (또는 설정 맨 위의 '클라이언트 기능')";
+        public const string ServerOff = "이 PC 에서는 서버 기능을 꺼 두었습니다. 켜려면: syncpier role both  (또는 설정 맨 위의 '서버 기능')";
+        public const string ClientOff = "이 PC 에서는 클라이언트 기능을 꺼 두었습니다. 켜려면: syncpier role both  (또는 설정 맨 위의 '클라이언트 기능')";
     }
 
     /// <summary>시험용 가짜 Windows: SNCNOW_SIM=파일 이면 작업 스케줄러 · 방화벽 · 로그온 실행 · 관리자 확인을 그 JSON 파일에서만 흉내 냄 (실제 시스템은 읽지도 바꾸지도 않음)</summary>

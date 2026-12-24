@@ -18,7 +18,7 @@ object UpdateCore {
         for (i in 0 until maxOf(x.size, y.size)) { val d = x.getOrElse(i) { 0 } - y.getOrElse(i) { 0 }; if (d != 0) return d > 0 }
         return false
     }
-    fun assetName(version: String) = "SNCNow-$version.apk"
+    fun assetName(version: String) = "SyncPier-$version.apk"
 
     /** GitHub 릴리스 하나 → Release (이 앱의 APK 가 없으면 null) */
     fun release(o: JSONObject): Release? {
@@ -38,7 +38,7 @@ object UpdateCore {
         val j = JSONObject(text)
         val age = now - j.optLong("generated") * 1000
         if (age > FRESH_MS || age < -FRESH_MS) return null
-        val l: JSONArray = j.optJSONObject("repos")?.optJSONArray("SNCNow") ?: return null
+        val l: JSONArray = j.optJSONObject("repos")?.optJSONArray("SyncPier") ?: return null
         return (0 until l.length()).mapNotNull { l.optJSONObject(it) }.filter { !it.optBoolean("prerelease") && !it.optBoolean("draft") }
             .mapNotNull { release(it) }.reduceOrNull { a, b -> if (newer(b.version, a.version)) b else a }
     }
@@ -47,7 +47,7 @@ object UpdateCore {
     fun fromRedirect(location: String, web: String): Release? {
         val tag = Regex("""/releases/tag/([^/?#]+)""").find(location)?.groupValues?.get(1) ?: return null
         val v = versionOf(tag) ?: return null
-        return Release(v, "", "$web/kgy9948/SNCNow/releases/download/$tag/${assetName(v)}", 0, "")
+        return Release(v, "", "$web/kgy9948/SyncPier/releases/download/$tag/${assetName(v)}", 0, "")
     }
 
     /** 변경 내역에서 화면 언어 쪽만 (한국어 먼저, --- 아래가 영어), 꾸밈 기호는 뺌 */

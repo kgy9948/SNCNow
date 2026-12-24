@@ -54,7 +54,7 @@ object Labs {
         val who = if (user == "guest") t("손님", "Guest") else user
         val n = Notification.Builder(app, CH_LOGIN).setSmallIcon(R.drawable.ic_stat)
             .setContentTitle(t("$who 님이 접속했습니다", "$who signed in"))
-            .setContentText("$ip · $proto").setContentIntent(MainActivity.opener(app, MainActivity.SERVER)).setAutoCancel(true).setColor(0xFF2F7BD0.toInt()).build()
+            .setContentText("$ip · $proto").setContentIntent(MainActivity.opener(app, MainActivity.SERVER)).setAutoCancel(true).setColor(0xFF1F5BD8.toInt()).build()
         runCatching { nm.notify(("$user|$ip").hashCode() and 0x7FFFFFF or 0x10000, n) }
     }
 
@@ -65,13 +65,13 @@ object Labs {
     fun hold(ctx: Context) {
         if (!on(WIFI)) return
         runCatching {
-            if (wake == null) wake = (ctx.getSystemService(Context.POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "SNCNow:transfer")
+            if (wake == null) wake = (ctx.getSystemService(Context.POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "SyncPier:transfer")
                 .apply { setReferenceCounted(false); acquire(6 * 60 * 60_000L) }   // 길어도 6시간이면 풀림
             if (wifi.isEmpty()) {
                 val wm = ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
                 // 고성능(화면이 꺼져도) + 저지연(앱이 앞에 있을 때, Android 10+)
                 val modes = if (Build.VERSION.SDK_INT >= 29) listOf(WifiManager.WIFI_MODE_FULL_HIGH_PERF, WifiManager.WIFI_MODE_FULL_LOW_LATENCY) else listOf(WifiManager.WIFI_MODE_FULL_HIGH_PERF)
-                modes.forEach { m -> wifi.add(wm.createWifiLock(m, "SNCNow:transfer$m").apply { setReferenceCounted(false); acquire() }) }
+                modes.forEach { m -> wifi.add(wm.createWifiLock(m, "SyncPier:transfer$m").apply { setReferenceCounted(false); acquire() }) }
             }
         }
     }
@@ -88,7 +88,7 @@ object Labs {
         val n = NotificationCompat.Builder(ctx, CH_DONE).setSmallIcon(android.R.drawable.stat_sys_download_done)
             .setContentTitle(if (failed == 0) t("전송을 모두 마쳤습니다", "All transfers finished") else t("전송이 끝났습니다 (실패 $failed 개)", "Transfers finished ($failed failed)"))
             .setContentText(t("완료 $ok 개", "$ok done") + if (failed > 0) t(" · 실패 $failed 개", " · $failed failed") else "")
-            .setContentIntent(MainActivity.opener(ctx, MainActivity.TRANSFERS)).setAutoCancel(true).setColor(0xFF2F7BD0.toInt()).build()
+            .setContentIntent(MainActivity.opener(ctx, MainActivity.TRANSFERS)).setAutoCancel(true).setColor(0xFF1F5BD8.toInt()).build()
         runCatching { nm.notify(8, n) }
     }
 

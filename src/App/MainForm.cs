@@ -162,7 +162,7 @@ namespace SNCNow
         {
             TCheck auto = null;
             int r = Dialogs.Custom(owner, "ServerNow 가 켜져 있습니다",
-                I18n.F("따로 설치한 ServerNow 가 같은 포트({0})를 쓰고 있습니다. 포트 하나는 한 프로그램만 쓸 수 있어서, 그대로 두면 SNCNow 의 서버가 켜지지 않습니다.\n\n• 다른 포트로: ServerNow 는 그대로 두고 SNCNow 만 비어 있는 번호를 씁니다. 접속하는 기기에서 새 번호를 넣어야 합니다.\n• ServerNow 끄고 이어받기: 지금 주소 그대로 SNCNow 가 맡습니다. ServerNow 에 접속 중인 기기는 한 번 끊깁니다.", list),
+                I18n.F("따로 설치한 ServerNow 가 같은 포트({0})를 쓰고 있습니다. 포트 하나는 한 프로그램만 쓸 수 있어서, 그대로 두면 SyncPier 의 서버가 켜지지 않습니다.\n\n• 다른 포트로: ServerNow 는 그대로 두고 SyncPier 만 비어 있는 번호를 씁니다. 접속하는 기기에서 새 번호를 넣어야 합니다.\n• ServerNow 끄고 이어받기: 지금 주소 그대로 SyncPier 가 맡습니다. ServerNow 에 접속 중인 기기는 한 번 끊깁니다.", list),
                 new[] { "다른 포트로", "ServerNow 끄고 이어받기", "나중에" }, b =>
                 {
                     auto = new TCheck("ServerNow 가 로그온할 때 저절로 켜지지 않게도 하기 (이어받을 때)") { Checked = true, Margin = new Padding(0, T.Dpi(10), 0, 0) };
@@ -186,7 +186,7 @@ namespace SNCNow
             Task.Run(() => Sys.FirewallOk).ContinueWith(t => Ui(() =>
             {
                 if (IsDisposed || t.IsFaulted || t.Result) return;
-                Banner("다른 기기가 접속하려면 Windows 방화벽에서 SNCNow 를 한 번 허용해야 합니다.",
+                Banner("다른 기기가 접속하려면 Windows 방화벽에서 SyncPier 를 한 번 허용해야 합니다.",
                     ("허용", () => { Banner(null); AllowFirewall(); }, true), ("다시 묻지 않기", () => { Kit.Set("fw.skip", true); Banner(null); }, false));
             }));
         }
@@ -211,7 +211,7 @@ namespace SNCNow
         void SetupTray()
         {
             if (_tray != null) return;
-            _tray = new NotifyIcon { Icon = Icon, Text = "SNCNow", Visible = false }; NoFlicker.KeepTrayIcon(_tray); SyncTray();
+            _tray = new NotifyIcon { Icon = Icon, Text = "SyncPier", Visible = false }; NoFlicker.KeepTrayIcon(_tray); SyncTray();
             var m = new ContextMenuStrip { Renderer = new TMenuRenderer() };
             m.Items.Add("", null, (s, e) => ShowMain());
             m.Items.Add("", null, (s, e) => { ShowMain(); Cur?.ShowPage("files"); });
@@ -232,9 +232,9 @@ namespace SNCNow
         }
         static string TrayText()
         {
-            if (!Roles.Server) return "SNCNow";
+            if (!Roles.Server) return "SyncPier";
             var on = Servers.All.Where(Up).Select(l => l.Name).ToList();
-            var t = "SNCNow — " + (on.Count == 0 ? I18n.T("서버 꺼짐") : string.Join(", ", on) + " · " + I18n.F("접속 {0}개", Hub.Sessions.Count));
+            var t = "SyncPier — " + (on.Count == 0 ? I18n.T("서버 꺼짐") : string.Join(", ", on) + " · " + I18n.F("접속 {0}개", Hub.Sessions.Count));
             return t.Length > 63 ? t.Substring(0, 63) : t;
         }
         static void ShowMain()
@@ -249,7 +249,7 @@ namespace SNCNow
             if (!Kit.GetBool("tray.told", false))
             {
                 Kit.Set("tray.told", true);
-                _tray.ShowBalloonTip(4000, "SNCNow", I18n.T("알림 영역에서 계속 실행합니다. 끝내려면 아이콘을 오른쪽 클릭하세요."), ToolTipIcon.Info);
+                _tray.ShowBalloonTip(4000, "SyncPier", I18n.T("알림 영역에서 계속 실행합니다. 끝내려면 아이콘을 오른쪽 클릭하세요."), ToolTipIcon.Info);
             }
         }
         /// <summary>실험실 '접속 알림': 아이콘이 숨어 있어도 잠깐 띄워 풍선 알림</summary>
@@ -258,7 +258,7 @@ namespace SNCNow
             if (_tray == null) return;
             bool was = _tray.Visible;
             if (!was) _tray.Visible = true;
-            _tray.ShowBalloonTip(5000, "SNCNow", I18n.F("{0} 님이 접속했습니다 — {1} ({2})", e.User, e.Remote, e.Proto), ToolTipIcon.Info);
+            _tray.ShowBalloonTip(5000, "SyncPier", I18n.F("{0} 님이 접속했습니다 — {1} ({2})", e.User, e.Remote, e.Proto), ToolTipIcon.Info);
             if (was) return;
             var t = new Timer { Interval = 8000 };
             t.Tick += (s, a) => { t.Dispose(); if (Cur?.Visible == true) SyncTray(); };
@@ -481,7 +481,7 @@ namespace SNCNow
             try { Roles.Switch(server, client, true, out err); }
             catch (Exception ex) { Kit.Log("기능 바꾸기 실패: " + ex); Dialogs.Error(owner, ex.Message); return false; }
             finally { Cursor.Current = Cursors.Default; }
-            if (Roles.Pending) _note = I18n.T(err ?? "") + " " + I18n.T(server ? "서버 기능은 켜졌습니다. 다음에 SNCNow 를 열 때 다시 물어봅니다." : "서버는 꺼졌습니다. 다음에 SNCNow 를 열 때 다시 물어봅니다.");
+            if (Roles.Pending) _note = I18n.T(err ?? "") + " " + I18n.T(server ? "서버 기능은 켜졌습니다. 다음에 SyncPier 를 열 때 다시 물어봅니다." : "서버는 꺼졌습니다. 다음에 SyncPier 를 열 때 다시 물어봅니다.");
             if (server && Servers.On) Servers.Apply();
             if (!client) CloseAll();
             if (owner is MainForm) f?.RolesChanged();
@@ -532,7 +532,7 @@ namespace SNCNow
             }
             var p = OldApps.Look(sd, cd);
             var what = (sd != null ? "• ServerNow — " + I18n.F("사용자 {0}명 · 폴더 {1}개", p.Users, p.Folders) + "\n" : "") + (cd != null ? "• ClientNow — " + I18n.F("사이트 {0}개", p.Sites) + "\n" : "");
-            var msg = what + "\n" + (sd != null && Hub.Config.Users.Count > 0 ? I18n.T("지금 SNCNow 의 사용자 · 서버 설정은 ServerNow 것으로 바뀝니다 (사이트는 더해집니다).") + "\n" : "") + I18n.T("옛 앱의 파일은 바꾸거나 지우지 않습니다.");
+            var msg = what + "\n" + (sd != null && Hub.Config.Users.Count > 0 ? I18n.T("지금 SyncPier 의 사용자 · 서버 설정은 ServerNow 것으로 바뀝니다 (사이트는 더해집니다).") + "\n" : "") + I18n.T("옛 앱의 파일은 바꾸거나 지우지 않습니다.");
             if (!Dialogs.Confirm(this, msg, "가져오기", "취소", false, I18n.T("옛 앱에서 가져오기"))) return;
             try
             {
@@ -588,7 +588,7 @@ namespace SNCNow
                 RefreshPage();
             };
             Full(card, L.Row(all, Sub("모든 실험 기능을 끄고 바꾼 시스템 값을 원래대로 (제거할 때도 자동)")));
-            Full(card, Sub("CLI: sncnow lab list · sncnow lab on|off <이름> · sncnow lab revert-all"));
+            Full(card, Sub("CLI: syncpier lab list · syncpier lab on|off <이름> · syncpier lab revert-all"));
             f.Controls.Add(card);
         }
 

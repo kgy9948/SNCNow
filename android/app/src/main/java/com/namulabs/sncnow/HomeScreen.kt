@@ -34,7 +34,7 @@ fun HomeScreen() {
     val p = LocalPal.current
     val s = rememberSnap()
     Column(Modifier.fillMaxSize()) {
-        Header("SNCNow", t("이 휴대폰을 서버로 쓰고, 다른 서버와 파일을 주고받습니다", "Use this phone as a server and exchange files with others"))
+        Header("SyncPier", t("이 휴대폰을 서버로 쓰고, 다른 서버와 파일을 주고받습니다", "Use this phone as a server and exchange files with others"))
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { ServerCard(s) }
             val active = Transfers.activeCount
@@ -117,8 +117,8 @@ private fun SitesCard(s: Snap) {
     val sites = listOfNotNull(here) + Store.recent().take(5)
     Card {
         Title(t("연결할 곳", "Connect to"))
-        if (sites.isEmpty()) Sub(t("아직 저장한 사이트가 없습니다. PC · NAS · 서버 주소를 추가하거나, 같은 Wi-Fi 의 SNCNow · ServerNow 를 찾아보세요.",
-            "No saved sites yet. Add a PC, NAS or server address, or find SNCNow · ServerNow on the same Wi-Fi."))
+        if (sites.isEmpty()) Sub(t("아직 저장한 사이트가 없습니다. PC · NAS · 서버 주소를 추가하거나, 같은 Wi-Fi 의 SyncPier · ServerNow 를 찾아보세요.",
+            "No saved sites yet. Add a PC, NAS or server address, or find SyncPier · ServerNow on the same Wi-Fi."))
         sites.forEachIndexed { i, x ->
             if (i > 0) HorizontalDivider(color = p.border)
             SiteRow(x) { ConnectButton(x) }

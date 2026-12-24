@@ -32,8 +32,8 @@ fun LabsCard() {
                 "바꾸는 것:\n• Settings.Global stay_on_while_plugged_in (개발자 옵션 › '화면 켜짐 상태 유지') → 전원 어댑터 · USB · 무선 충전 중 켜짐 (값 7)\n\n생길 수 있는 문제:\n• 충전하는 동안 화면이 꺼지지 않아 OLED 화면 잔상 · 발열 · 전기 사용이 늘 수 있음 (밝기를 낮추고 화면을 가려 두세요)\n• 다른 앱도 이 설정의 영향을 받음\n\n되돌리기: 이 항목을 끄거나 '실험실 › 모두 되돌리기' → 바꾸기 전 값으로 정확히 돌아갑니다. 앱을 지우기 전에 끄세요. 이미 지웠다면 개발자 옵션 › '화면 켜짐 상태 유지' 를 끄면 됩니다.\n\n필요한 권한: WRITE_SECURE_SETTINGS (PC 에서 adb 로 한 번 줌)",
                 "What changes:\n• Settings.Global stay_on_while_plugged_in (Developer options › 'Stay awake') → on while on AC, USB or wireless charging (value 7)\n\nPossible problems:\n• The screen stays on while charging: OLED burn-in, heat and power use may increase (lower the brightness and cover the screen)\n• Other apps are affected by this setting too\n\nUndo: turn this item off or use 'Labs › Revert all' to restore the exact previous value. Turn it off before uninstalling; if already uninstalled, turn off Developer options › 'Stay awake'.\n\nPermission needed: WRITE_SECURE_SETTINGS (granted once from a PC with adb)")
             else -> t("시스템 설정을 바꿉니다", "This changes a system setting") to t(
-                "바꾸는 것:\n• Android 배터리 최적화(도즈 · 앱 대기) 예외 목록에 SNCNow 를 넣습니다 (시스템 창에서 직접 허용)\n\n생길 수 있는 문제:\n• 서버를 켜 두거나 전송하는 동안은 물론, 쉬는 동안에도 배터리가 조금 더 빨리 닳을 수 있음\n\n되돌리기: 이 항목을 끄거나 '실험실 › 모두 되돌리기' → 원래 예외가 아니었다면 배터리 최적화 화면을 열어 드립니다. SNCNow 를 '최적화' 로 바꾸세요 (PC 에서는 adb shell dumpsys deviceidle whitelist -com.namulabs.sncnow). 앱을 지우면 예외도 함께 사라집니다.",
-                "What changes:\n• Adds SNCNow to Android's battery optimization (Doze / App Standby) exemption list (you allow it in a system dialog)\n\nPossible problems:\n• The battery may drain faster, mostly while the server is running or files are transferring, and a little while idle\n\nUndo: turn this item off or use 'Labs › Revert all' — if it wasn't exempt before, the battery optimization screen opens; set SNCNow back to 'Optimize' (from a PC: adb shell dumpsys deviceidle whitelist -com.namulabs.sncnow). Uninstalling the app also removes the exemption.")
+                "바꾸는 것:\n• Android 배터리 최적화(도즈 · 앱 대기) 예외 목록에 SyncPier 를 넣습니다 (시스템 창에서 직접 허용)\n\n생길 수 있는 문제:\n• 서버를 켜 두거나 전송하는 동안은 물론, 쉬는 동안에도 배터리가 조금 더 빨리 닳을 수 있음\n\n되돌리기: 이 항목을 끄거나 '실험실 › 모두 되돌리기' → 원래 예외가 아니었다면 배터리 최적화 화면을 열어 드립니다. SyncPier 를 '최적화' 로 바꾸세요 (PC 에서는 adb shell dumpsys deviceidle whitelist -com.namulabs.sncnow). 앱을 지우면 예외도 함께 사라집니다.",
+                "What changes:\n• Adds SyncPier to Android's battery optimization (Doze / App Standby) exemption list (you allow it in a system dialog)\n\nPossible problems:\n• The battery may drain faster, mostly while the server is running or files are transferring, and a little while idle\n\nUndo: turn this item off or use 'Labs › Revert all' — if it wasn't exempt before, the battery optimization screen opens; set SyncPier back to 'Optimize' (from a PC: adb shell dumpsys deviceidle whitelist -com.namulabs.sncnow). Uninstalling the app also removes the exemption.")
         }
         AlertDialog(
             onDismissRequest = { warn = null },
@@ -69,7 +69,7 @@ fun LabsCard() {
             val e = Labs.revertAll(ctx)
             msg = when {
                 e.isNotEmpty() -> e.joinToString("\n") to false
-                Labs.battRevertPending(ctx) -> t("실험실을 껐습니다. 배터리 최적화만 방금 연 화면에서 SNCNow 를 '최적화' 로 바꾸면 됩니다.", "Labs are off. One thing left: set SNCNow back to 'Optimize' on the battery screen that just opened.") to true
+                Labs.battRevertPending(ctx) -> t("실험실을 껐습니다. 배터리 최적화만 방금 연 화면에서 SyncPier 를 '최적화' 로 바꾸면 됩니다.", "Labs are off. One thing left: set SyncPier back to 'Optimize' on the battery screen that just opened.") to true
                 else -> t("실험실을 모두 되돌렸습니다.", "Labs have been fully reverted.") to true
             }
         }) { Text(t("모두 되돌리기", "Revert all"), color = p.bad) } },
@@ -91,7 +91,7 @@ fun LabsCard() {
             t("도즈 · 앱 대기가 서버나 긴 전송을 멈추거나 늦추지 않게 예외로 둡니다", "Keeps Doze / App Standby from pausing or slowing the server and long transfers") +
                 if (battOn) " · " + (if (Labs.exempt(ctx)) t("예외 상태", "exempt") else t("아직 허용 안 됨", "not allowed yet")) else "", battOn) { v ->
             if (v) warn = Labs.BATT
-            else if (Labs.battOff(ctx)) msg = t("배터리 최적화 화면을 열었습니다. SNCNow 를 '최적화' 로 바꾸면 원래대로 돌아갑니다.", "Opened the battery optimization screen. Set SNCNow back to 'Optimize' to restore.") to true
+            else if (Labs.battOff(ctx)) msg = t("배터리 최적화 화면을 열었습니다. SyncPier 를 '최적화' 로 바꾸면 원래대로 돌아갑니다.", "Opened the battery optimization screen. Set SyncPier back to 'Optimize' to restore.") to true
         }
         if (Labs.battRevertPending(ctx)) Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { Sub(t("아직 배터리 최적화 예외입니다 — '최적화' 로 바꿔야 원래대로", "Still exempt — set it to 'Optimize' to restore"), p.warn) }

@@ -180,7 +180,7 @@ namespace NowNet
         {
             var sb = new StringBuilder();
             sb.Append("HTTP/1.1 ").Append(code).Append(' ').Append(Reason(code)).Append("\r\n");
-            sb.Append("Server: SNCNow\r\nDate: ").Append(DateTime.UtcNow.ToString("r")).Append("\r\n");
+            sb.Append("Server: SyncPier\r\nDate: ").Append(DateTime.UtcNow.ToString("r")).Append("\r\n");
             sb.Append("X-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\n");
             if (len >= 0) sb.Append("Content-Length: ").Append(len).Append("\r\n");
             if (h != null) foreach (var kv in h) sb.Append(kv.Key).Append(": ").Append(kv.Value).Append("\r\n");

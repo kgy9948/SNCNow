@@ -102,7 +102,7 @@ namespace NowNet
             _sock.ReceiveTimeout = 600000; // 10분 동안 아무 명령 없으면 끊음
             try
             {
-                Reply(220, "SNCNow " + Kit.Version + " FTP ready.");
+                Reply(220, "SyncPier " + Kit.Version + " FTP ready.");
                 _rd = new StreamReader(_ctl, new UTF8Encoding(false), false, 4096);
                 while (!_dead)
                 {
@@ -193,7 +193,7 @@ namespace NowNet
                     else Reply(501, "Unknown option.");
                     return true;
                 case "CLNT": Reply(200, "OK"); return true;
-                case "HELP": Reply(214, "SNCNow FTP"); return true;
+                case "HELP": Reply(214, "SyncPier FTP"); return true;
             }
             if (!Authed) { Reply(530, "Please login with USER and PASS."); return true; }
             switch (cmd)
@@ -267,7 +267,7 @@ namespace NowNet
                     }
                 case "ABOR": Reply(226, "No transfer to abort."); return true;
                 case "STAT":
-                    if (arg == "") { Reply(211, "SNCNow FTP status: logged in as " + _userName + "\nEnd"); return true; }
+                    if (arg == "") { Reply(211, "SyncPier FTP status: logged in as " + _userName + "\nEnd"); return true; }
                     goto default;
                 case "SITE": Reply(504, "SITE not supported."); return true;
                 default: Reply(502, "Command not implemented."); return true;

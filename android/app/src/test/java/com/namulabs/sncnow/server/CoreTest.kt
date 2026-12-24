@@ -70,7 +70,7 @@ class CoreTest {
         val nonce = Auth.nonce()
         val ha2 = Auth.md5hex("PROPFIND:/a%20b/")
         val resp = Auth.md5hex("$ha1:$nonce:00000001:abc:auth:$ha2")
-        val hdr = "username=\"me\", realm=\"SNCNow\", nonce=\"$nonce\", uri=\"/a%20b/\", qop=auth, nc=00000001, cnonce=\"abc\", response=\"$resp\", algorithm=MD5"
+        val hdr = "username=\"me\", realm=\"SyncPier\", nonce=\"$nonce\", uri=\"/a%20b/\", qop=auth, nc=00000001, cnonce=\"abc\", response=\"$resp\", algorithm=MD5"
         val p = Auth.parseParams(hdr)
         assertEquals("me", p["username"]); assertEquals("auth", p["qop"])
         assertEquals(Auth.DigestResult.OK, Auth.verifyDigest(p, "PROPFIND", ha1))
@@ -152,7 +152,7 @@ class CoreTest {
     @Test fun discoveryJson() {
         val j = Discovery.reply("My \"Phone\"", "Pixel 8", "1.0.0 (Android)", 8080, 2121)
         assertTrue(j, j.contains("\"name\":\"My \\\"Phone\\\"\""))
-        assertTrue(j.contains("\"now\":0") && j.contains("\"sftp\":0") && j.contains("\"dav\":8080") && j.contains("\"ftp\":2121") && j.contains("\"davTls\":false") && j.contains("\"app\":\"SNCNow\""))
+        assertTrue(j.contains("\"now\":0") && j.contains("\"sftp\":0") && j.contains("\"dav\":8080") && j.contains("\"ftp\":2121") && j.contains("\"davTls\":false") && j.contains("\"app\":\"SyncPier\""))
     }
 
     @Test fun ftpFormat() {

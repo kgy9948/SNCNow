@@ -12,7 +12,7 @@ namespace NowNet
     {
         static string OutPath => Path.Combine(Kit.DataDir, "admin-result.txt");
 
-        /// <summary>'SNCNow --admin 명령' 을 관리자 권한으로 실행하고 기다림. 실패하면 err 에 이유</summary>
+        /// <summary>'SyncPier --admin 명령' 을 관리자 권한으로 실행하고 기다림. 실패하면 err 에 이유</summary>
         public static bool Run(string args, out string err)
         {
             err = null;

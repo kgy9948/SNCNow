@@ -85,7 +85,8 @@ class SafDir(private val ctx: Context, val doc: DocumentFile) : LocalDir {
 
 object Locals {
     /** 기본 받을 곳: 공용 Download/SNCNow (Android 11+ 는 권한 없이, 10 이하는 저장소 권한) */
-    fun defaultDir() = FileDir(File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "SNCNow"))
+    /** 옛 이름으로 받던 폴더가 이미 있으면 계속 그곳에 (받은 파일이 둘로 나뉘지 않게) */
+    fun defaultDir() = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).let { d -> FileDir(File(d, "SNCNow").takeIf { it.isDirectory } ?: File(d, "SyncPier")) }
 
     fun downloadRoot(ctx: Context): LocalDir {
         val tree = Store.downloadTree
@@ -104,7 +105,7 @@ object Locals {
 
     fun label(@Suppress("UNUSED_PARAMETER") ctx: Context) = labelOf(Store.downloadTree)
     fun labelOf(tree: String): String {
-        if (tree.isEmpty()) return "Download/SNCNow"
+        if (tree.isEmpty()) return "Download/SyncPier"
         return try { Uri.decode(Uri.parse(tree).lastPathSegment ?: tree).substringAfter(':').let { it.ifEmpty { "/" } } } catch (_: Exception) { tree }
     }
 }

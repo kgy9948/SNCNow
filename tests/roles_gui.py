@@ -1,4 +1,4 @@
-"""쓸 기능 고르기 · 끄고 켜기를 실제 창으로 (보이지 않는 데스크톱 · 127.0.0.1 · 가짜 Windows).  python tests/roles_gui.py <SNCNow 폴더> <작업 폴더> [1,2,3,4,5]"""
+"""쓸 기능 고르기 · 끄고 켜기를 실제 창으로 (보이지 않는 데스크톱 · 127.0.0.1 · 가짜 Windows).  python tests/roles_gui.py <SyncPier 폴더> <작업 폴더> [1,2,3,4,5]"""
 import atexit, ftplib, json, os, re, shutil, socket, subprocess, sys, time
 sys.stdout.reconfigure(encoding="utf-8"); os.environ["SNCNOW_BIND"] = "127.0.0.1"; os.environ["SNCNOW_PASSWORD"] = ""
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -12,11 +12,11 @@ def _legacy(exe): return '<?xml version="1.0" encoding="UTF-16"?><Task xmlns="ht
 def _auto(f): return os.path.splitext(f)[0] + ".auto.json"
 def sim_put(f, k):   # task · run 은 자동 실행 흉내 파일로 (1.1.0 이 만들던 모양), 나머지는 그대로
     a = {}; t, r = k.pop("task", ""), k.pop("run", "")
-    if t: a["task:NAMU.LABS\\SNCNow"] = t if t.startswith("<?xml") else _legacy(t)
-    if r: a["run:SNCNow"] = r if r.startswith('"') else '"%s" --tray' % r
+    if t: a["task:NAMU.LABS\\SyncPier"] = t if t.startswith("<?xml") else _legacy(t)
+    if r: a["run:SyncPier"] = r if r.startswith('"') else '"%s" --tray' % r
     json.dump(k, open(f, "w", encoding="utf-8")); json.dump(a, open(_auto(f), "w", encoding="utf-8"))
 def sim_get(f, raw=False):   # raw = 다시 넣을 수 있는 그대로
-    w = json.load(open(f, encoding="utf-8")); a = json.load(open(_auto(f), encoding="utf-8")) if os.path.exists(_auto(f)) else {}; t, r = a.get("task:NAMU.LABS\\SNCNow", ""), a.get("run:SNCNow", "")
+    w = json.load(open(f, encoding="utf-8")); a = json.load(open(_auto(f), encoding="utf-8")) if os.path.exists(_auto(f)) else {}; t, r = a.get("task:NAMU.LABS\\SyncPier", ""), a.get("run:SyncPier", "")
     if raw: return dict(w, task=t, run=r)
     m = re.search(r"<Command>(.*?)</Command>", t); return dict({"firewall": ""}, **dict(w, task=m.group(1).strip('"') if m else "", run=r.split('"')[1] if r else "", runcmd=r, xml=t))
 def sim(**k): sim_put(simf, k)
@@ -27,7 +27,7 @@ def fresh(n, role=None, lang="ko", theme="light", **st):
     d = os.path.join(work, n); shutil.rmtree(d, True); shutil.copytree(new, d, ignore=shutil.ignore_patterns("data")); os.makedirs(d + "/data"); open(d + "/portable.txt", "w").close()
     json.dump(dict({"lang": lang, "theme": theme, "boot.anim": False, "update.auto": False}, **st), open(d + "/data/settings.json", "w"))
     if role: json.dump(role, open(d + "/data/role.json", "w"))
-    return os.path.join(d, "SNCNow.exe")
+    return os.path.join(d, "SyncPier.exe")
 def role(exe): return json.load(open(os.path.dirname(exe) + "/data/role.json", encoding="utf-8"))
 def ports(exe, base, share):
     run(exe, "server", "user", "add", "me", "--password", "pass-123", "--path", share, "--write"); [run(exe, "server", "set", k + "-port", str(base + i)) for i, k in enumerate(("sftp", "ftp", "dav", "now", "web"))]; run(exe, "server", "set", "discovery", "off")

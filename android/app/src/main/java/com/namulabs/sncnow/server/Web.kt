@@ -19,13 +19,13 @@ object Web {
             .sortedWith(compareBy<File>({ !it.isDirectory }, { it.name.lowercase() }))
         val sb = StringBuilder(8192)
         sb.append("<!doctype html><html lang=\"").append(lang).append("\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">")
-        sb.append("<title>").append(h(if (v == "/") Hub.deviceName else v.substringAfterLast('/'))).append(" · SNCNow</title><style>")
+        sb.append("<title>").append(h(if (v == "/") Hub.deviceName else v.substringAfterLast('/'))).append(" · SyncPier</title><style>")
         sb.append(
-            ":root{color-scheme:light dark;--bg:#F5F6FA;--card:#fff;--ln:#E3E5EC;--fg:#15171C;--mu:#6A6F7E;--ac:#2F7BD0;--bad:#D64545}" +
-            "@media(prefers-color-scheme:dark){:root{--bg:#111215;--card:#1B1C21;--ln:#2E3038;--fg:#ECECF1;--mu:#9A9CAA;--ac:#5FA3EA;--bad:#FF6B6B}}" +
+            ":root{color-scheme:light dark;--bg:#F5F6FA;--card:#fff;--ln:#E3E5EC;--fg:#15171C;--mu:#6A6F7E;--ac:#1F5BD8;--bad:#D64545}" +
+            "@media(prefers-color-scheme:dark){:root{--bg:#111215;--card:#1B1C21;--ln:#2E3038;--fg:#ECECF1;--mu:#9A9CAA;--ac:#6993EA;--bad:#FF6B6B}}" +
             "*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,-apple-system,'Segoe UI','Noto Sans KR',sans-serif}" +
             "main{max-width:960px;margin:0 auto;padding:20px 14px 60px}header{display:flex;align-items:center;gap:12px;margin-bottom:12px}" +
-            ".logo{width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#539FDB,#20589F);flex:none}" +
+            ".logo{width:36px;height:36px;border-radius:10px;background:#1F5BD8;flex:none}" +
             "h1{font-size:19px;margin:0}.sub{color:var(--mu);font-size:13px}.crumb{margin:6px 0 14px;word-break:break-all}.crumb a{color:var(--ac);text-decoration:none}" +
             ".bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}button,.btn{font:inherit;border:1px solid var(--ln);background:var(--card);color:var(--fg);border-radius:11px;padding:7px 14px;cursor:pointer;text-decoration:none;display:inline-block}" +
             "button.pri{background:var(--ac);border-color:var(--ac);color:#fff}button:disabled{opacity:.5}" +
@@ -38,7 +38,7 @@ object Web {
             "#prog{display:none;margin-bottom:12px}#prog div{height:6px;border-radius:3px;background:var(--ln);overflow:hidden}#prog i{display:block;height:100%;width:0;background:var(--ac)}" +
             "#msg{color:var(--mu);font-size:13px;margin-top:4px}footer{color:var(--mu);font-size:12px;margin-top:16px;text-align:center}" +
             "@media(max-width:600px){td.t{display:none}}</style></head><body><main>")
-        sb.append("<header><div class=\"logo\"></div><div><h1>").append(h(Hub.deviceName)).append("</h1><div class=\"sub\">SNCNow · ")
+        sb.append("<header><div class=\"logo\"></div><div><h1>").append(h(Hub.deviceName)).append("</h1><div class=\"sub\">SyncPier · ")
             .append(h(if (acc.guest) L("손님 · 읽기 전용", "Guest · read-only") else acc.user + " · " + if (acc.write) L("읽기 · 쓰기", "read-write") else L("읽기 전용", "read-only")))
             .append("</div></div></header>")
         // 경로
@@ -76,7 +76,7 @@ object Web {
         }
         if (items.isEmpty()) sb.append("<tr><td class=\"empty\" colspan=\"4\">").append(L("비어 있는 폴더", "This folder is empty")).append("</td></tr>")
         sb.append("</table></div><footer>").append(L("남은 공간 ", "Free space ")).append(Hub.fmtSize(free))
-            .append(" · SNCNow for Android · NAMU.LABS</footer></main>")
+            .append(" · SyncPier for Android · NAMU.LABS</footer></main>")
         if (acc.write) sb.append("<div id=\"drop\">").append(L("여기에 놓으면 올립니다", "Drop to upload")).append("</div>")
         sb.append("<script>const T={up:'").append(L("올리는 중", "Uploading")).append("',done:'").append(L("다 올렸습니다", "Upload complete"))
             .append("',fail:'").append(L("실패", "Failed")).append("',mk:'").append(L("새 폴더 이름", "New folder name"))

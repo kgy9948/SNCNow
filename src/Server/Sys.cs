@@ -12,7 +12,7 @@ namespace NowNet
 {
     public static class Sys
     {
-        public const string Rule = "SNCNow";
+        public const string Rule = "SyncPier", OldRule = "SNCNow";   // 옛 이름의 규칙은 새 규칙을 만들 때 · 치울 때 함께 지움
         /// <summary>창이 있는 exe (터미널에서는 콘솔용 사본 SNCNow.com 이 돌고 있을 수 있음)</summary>
         public static string GuiExe
         {
@@ -23,6 +23,7 @@ namespace NowNet
         /// <summary>서버는 네트워크에서 접속을 받고 설정 파일도 일반 프로그램이 고칠 수 있으므로, 관리자 권한으로 저절로 켜는 방식은 넣지 않음</summary>
         public static readonly AutoStartSpec Auto = new AutoStartSpec
         {
+            Testing = true,
             Modes = new[] { "normal", "admin-uac", "boot" }, OldTask = "normal", BootLimited = true, OldRun = a => a.Contains("--tray") ? "admin-uac" : "normal",
             Notes =
             {
@@ -30,7 +31,7 @@ namespace NowNet
                 ["boot"] = "아무도 로그인하지 않아도 서버가 내 계정의 보통 권한으로 돕니다. 로그인하면 창이 그 서버에 이어서 붙습니다. 네트워크 드라이브에 있는 폴더는 로그인한 뒤에만 열립니다.",
             },
             NoAdmin = "네트워크에서 접속을 받는 서버라서, 관리자 권한으로 조용히 켜는 방식은 일부러 넣지 않았습니다.",
-            Installed = target => { if (FirewallRuleExists()) { Kit.Set("fw.done", null); EnsureFirewall(); } },
+            Installed = target => { if (FirewallRuleExists() || Ext("netsh.exe", "advfirewall firewall show rule name=\"" + OldRule + "\"", out _, 15000) == 0) { Kit.Set("fw.done", null); EnsureFirewall(); } },
         };
         public static bool AutoStart => NowKit.AutoStart.Read().Mode != "off";
         /// <summary>이 설치본의 자동 실행 중 치울 때 관리자 확인이 필요한 것이 있나</summary>
@@ -81,7 +82,7 @@ namespace NowNet
             string profile = FwProfile;
             var key = FwKey;
             if (Kit.Get("fw.done", "") == key && Ext("netsh.exe", "advfirewall firewall show rule name=\"" + Rule + "\"", out _, 15000) == 0) return;
-            Ext("netsh.exe", "advfirewall firewall delete rule name=\"" + Rule + "\"", out _, 15000);
+            RemoveFirewall();
             bool ok = true;
             foreach (var exe in HasCopy && !Protected.Same(MainExe, Protected.CopyExe) ? new[] { MainExe, Protected.CopyExe } : new[] { MainExe })
             {
@@ -90,7 +91,7 @@ namespace NowNet
             }
             if (ok) Kit.Set("fw.done", key);
         }
-        public static void RemoveFirewall() => Ext("netsh.exe", "advfirewall firewall delete rule name=\"" + Rule + "\"", out _, 15000);
+        public static void RemoveFirewall() { foreach (var n in new[] { Rule, OldRule }) Ext("netsh.exe", "advfirewall firewall delete rule name=\"" + n + "\"", out _, 15000); }
         public static bool FirewallRuleExists() => Ext("netsh.exe", "advfirewall firewall show rule name=\"" + Rule + "\"", out _, 15000) == 0;
 
         // ───── SMB ─────
@@ -136,7 +137,7 @@ namespace NowNet
             if (!Directory.Exists(path)) { err = "폴더가 없습니다."; return false; }
             if (!Kit.IsAdmin) return Admin.Run("smb add " + Kit.Quote(name) + " " + Kit.Quote(path) + (who == "everyone" ? "" : " --user " + Kit.Quote(who)) + (write ? " --write" : ""), out err);
             string acct = who == "everyone" ? "*S-1-1-0" : who;  // SID 로 쓰면 언어와 상관없음
-            string ps = "New-SmbShare -Name '" + name.Replace("'", "''") + "' -Path '" + path.Replace("'", "''") + "' " + (write ? "-ChangeAccess" : "-ReadAccess") + " '" + acct.Replace("'", "''") + "' -Description 'SNCNow' -ErrorAction Stop | Out-Null";
+            string ps = "New-SmbShare -Name '" + name.Replace("'", "''") + "' -Path '" + path.Replace("'", "''") + "' " + (write ? "-ChangeAccess" : "-ReadAccess") + " '" + acct.Replace("'", "''") + "' -Description 'SyncPier' -ErrorAction Stop | Out-Null";
             if (acct.StartsWith("*S-")) ps = ps.Replace("'" + acct + "'", "(New-Object Security.Principal.SecurityIdentifier('S-1-1-0')).Translate([Security.Principal.NTAccount]).Value");
             int c = Kit.Run("powershell.exe", "-NoProfile -Command \"[Console]::OutputEncoding=[Text.Encoding]::UTF8; " + ps.Replace("\"", "\\\"") + "\"", out var o, 60000, Encoding.UTF8);
             if (c != 0) { err = Clean(o); return false; }

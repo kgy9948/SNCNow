@@ -52,7 +52,7 @@ namespace SNCNow
             if (changed)
                 return Dialogs.Confirm(f, I18n.F("{0} 의 서버 키(인증서)가 전에 기억한 것과 다릅니다!\n\n서버를 다시 설치했다면 정상이지만, 누군가 중간에서 가로채는 것일 수도 있습니다.\n\n새 지문:\n{1}", host, fp),
                     "그래도 연결", "취소", true, "경고");
-            return Dialogs.Confirm(f, I18n.F("처음 연결하는 서버입니다: {0}\n\n지문:\n{1}\n\nSNCNow · ServerNow 라면 서버의 설정 › 보안에서 같은 지문인지 확인할 수 있습니다. 이 서버를 믿고 기억할까요?", host, fp),
+            return Dialogs.Confirm(f, I18n.F("처음 연결하는 서버입니다: {0}\n\n지문:\n{1}\n\nSyncPier · ServerNow 라면 서버의 설정 › 보안에서 같은 지문인지 확인할 수 있습니다. 이 서버를 믿고 기억할까요?", host, fp),
                 "믿고 연결", "취소", false, "서버 확인");
         }, false);
 
@@ -528,13 +528,13 @@ namespace SNCNow
             R_.List.ItemDrag += (s, e) =>
             {
                 var sel = RemoteSel(); if (sel.Count == 0) return;
-                R_.List.DoDragDrop(new DataObject("SNCNow.Remote", sel), DragDropEffects.Copy);
+                R_.List.DoDragDrop(new DataObject("SyncPier.Remote", sel), DragDropEffects.Copy);
             };
             R_.List.DragEnter += (s, e) => e.Effect = _sess != null && e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
             R_.List.DragDrop += (s, e) => { if (e.Data.GetData(DataFormats.FileDrop) is string[] files) UploadPaths(files); };
             DropFiles.Attach(R_.List, UploadPaths);
-            L_.List.DragEnter += (s, e) => e.Effect = _local.Length > 0 && e.Data.GetDataPresent("SNCNow.Remote") ? DragDropEffects.Copy : DragDropEffects.None;
-            L_.List.DragDrop += (s, e) => { if (e.Data.GetData("SNCNow.Remote") is List<RItem> items) DownloadItems(items); };
+            L_.List.DragEnter += (s, e) => e.Effect = _local.Length > 0 && e.Data.GetDataPresent("SyncPier.Remote") ? DragDropEffects.Copy : DragDropEffects.None;
+            L_.List.DragDrop += (s, e) => { if (e.Data.GetData("SyncPier.Remote") is List<RItem> items) DownloadItems(items); };
 
             FillLocal(); FillRemote(); Bar();
             if (_sess != null && _remoteItems.Count == 0 && _remoteErr == null) LoadRemote(_remote);
@@ -825,7 +825,7 @@ namespace SNCNow
         void BuildFind(FlowLayoutPanel f)
         {
             var t = T.Cur;
-            Header(f, "네트워크에서 찾기", "같은 네트워크에서 켜져 있는 SNCNow · ServerNow 를 찾습니다. NOW 연결은 큰 파일을 여러 연결로 나눠 보내 가장 빠릅니다.");
+            Header(f, "네트워크에서 찾기", "같은 네트워크에서 켜져 있는 SyncPier · ServerNow 를 찾습니다. NOW 연결은 큰 파일을 여러 연결로 나눠 보내 가장 빠릅니다.");
             var c = new TCard(null);
             var find = new TButton(_finding ? "찾는 중…" : "다시 찾기", BtnKind.Primary, "") { Enabled = !_finding };
             find.Click += (s, e) => Find();
@@ -835,7 +835,7 @@ namespace SNCNow
             if (_found.Count == 0)
             {
                 var e0 = new TCard("찾은 서버가 없습니다");
-                Full(e0, Sub("• 다른 PC 에서 SNCNow(또는 ServerNow) 서버가 켜져 있는지, 설정 › 실행에서 '네트워크에서 찾기' 가 켜져 있는지 확인하세요.\n• 두 PC 가 같은 공유기(네트워크)에 있어야 합니다. 회사 · 학교 망은 찾기를 막기도 합니다.\n• 그래도 안 보이면 '파일' 에서 주소(예: 192.168.0.10)를 직접 넣어 연결하세요."));
+                Full(e0, Sub("• 다른 PC 에서 SyncPier(또는 ServerNow) 서버가 켜져 있는지, 설정 › 실행에서 '네트워크에서 찾기' 가 켜져 있는지 확인하세요.\n• 두 PC 가 같은 공유기(네트워크)에 있어야 합니다. 회사 · 학교 망은 찾기를 막기도 합니다.\n• 그래도 안 보이면 '파일' 에서 주소(예: 192.168.0.10)를 직접 넣어 연결하세요."));
                 f.Controls.Add(e0);
                 return;
             }
@@ -915,7 +915,7 @@ namespace SNCNow
                 new Site { Name = "Web server", Proto = "sftp", Host = "example.com", User = "deploy", Port = 2222 },
                 new Site { Name = "Nextcloud", Proto = "davs", Host = "cloud.example.com", User = "me", Path = "remote.php/dav/files/me" },
             };
-            var dir = Path.Combine(Path.GetTempPath(), "SNCNow-demo", "Projects");
+            var dir = Path.Combine(Path.GetTempPath(), "SyncPier-demo", "Projects");
             try
             {
                 Directory.CreateDirectory(Path.Combine(dir, "Brand assets")); Directory.CreateDirectory(Path.Combine(dir, "Footage"));
@@ -946,7 +946,7 @@ namespace SNCNow
             Kit.Set("last.addr", "now://192.168.0.24");
             _found = new List<Discover.Found>
             {
-                new Discover.Found { Name = "LAPTOP", Host = "LAPTOP", Address = "192.168.0.24", App = "SNCNow", Version = Kit.Version, Now = 7980, Sftp = 22, Ftp = 21 },
+                new Discover.Found { Name = "LAPTOP", Host = "LAPTOP", Address = "192.168.0.24", App = "SyncPier", Version = Kit.Version, Now = 7980, Sftp = 22, Ftp = 21 },
                 new Discover.Found { Name = "Living room", Host = "HTPC", Address = "192.168.0.31", App = "ServerNow", Version = "1.7.0", Now = 7980, Sftp = 22, Dav = 8080 },
             };
         }

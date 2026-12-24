@@ -26,6 +26,7 @@ fun UpdateCard() {
             else -> t("지금 버전 ", "Current version ") + BuildConfig.VERSION_NAME
         })
         Toggle(t("새 버전 자동 확인", "Check for new versions"), t("앱을 열 때 하루에 한 번만 봅니다", "Once a day at most, when you open the app"), Updater.auto) { Updater.saveAuto(it) }
+        run { val cx = androidx.compose.ui.platform.LocalContext.current; val re = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(AfterUpdate.on(cx)) }; Toggle(t("업데이트한 뒤 다시 켜기", "Reopen after updating"), t("설치하는 동안 멈춘 서버도 다시 켜집니다. Android 가 막으면 알림이 뜹니다", "Brings back a server that stopped for the update. You get a notification if Android blocks it"), re.value) { re.value = it; AfterUpdate.setOn(cx, it) } }
         OutlinedButton({ if (s is State.Found || s is State.Getting || s is State.Ready) Updater.open = true else Updater.check() }, shape = Btn) {
             Text(if (s is State.Found || s is State.Getting || s is State.Ready) t("업데이트 보기", "Show update") else t("업데이트 확인", "Check for updates"))
         }
@@ -44,7 +45,7 @@ fun UpdateDialog() {
     val close = { Updater.open = false }
     val title = when {
         Updater.needPermission -> t("설치를 허용해 주세요", "Allow installing")
-        s is State.Found || s is State.Getting || s is State.Ready -> t("SNCNow 새 버전", "New SNCNow version")
+        s is State.Found || s is State.Getting || s is State.Ready -> t("SyncPier 새 버전", "New SyncPier version")
         else -> t("업데이트", "Updates")
     }
     @Composable fun Notes(r: Release) {
@@ -70,9 +71,9 @@ fun UpdateDialog() {
                         Sub(t("창을 닫아도 앱을 켜 두면 계속 받습니다.", "You can close this window; it keeps downloading while the app is open."))
                     }
                     is State.Ready -> if (Updater.needPermission) {
-                        Text(t("Android 는 앱이 다른 앱을 설치하려면 먼저 허용하게 합니다. 다음 화면에서 SNCNow 의 '이 출처 허용' 을 켜고 돌아오세요. 앱이 다시 시작되면 받아 둔 업데이트를 이어서 설치할 수 있습니다.",
-                            "Android asks you to allow installs first. On the next screen turn on 'Allow from this source' for SNCNow and come back. If the app restarts, the downloaded update is still here."))
-                        Sub(t("SNCNow 는 이 권한을 자기 업데이트에만 씁니다.", "SNCNow uses this only for its own updates."))
+                        Text(t("Android 는 앱이 다른 앱을 설치하려면 먼저 허용하게 합니다. 다음 화면에서 SyncPier 의 '이 출처 허용' 을 켜고 돌아오세요. 앱이 다시 시작되면 받아 둔 업데이트를 이어서 설치할 수 있습니다.",
+                            "Android asks you to allow installs first. On the next screen turn on 'Allow from this source' for SyncPier and come back. If the app restarts, the downloaded update is still here."))
+                        Sub(t("SyncPier 는 이 권한을 자기 업데이트에만 씁니다.", "SyncPier uses this only for its own updates."))
                     } else {
                         Text(t("받은 파일을 확인했습니다. 설치하면 앱이 잠깐 닫힙니다. 사이트 · 비밀번호 · 설정은 그대로입니다.", "The file checked out. The app closes briefly while installing. Sites, passwords and settings are kept."))
                         if (busy) Text(t("파일을 주고받는 중입니다. 끝난 뒤에 설치할 수 있습니다.", "Files are still transferring. You can install when they finish."), color = p.warn)
@@ -85,7 +86,7 @@ fun UpdateDialog() {
         },
         confirmButton = {
             when (s) {
-                is State.Found -> Button({ Updater.download(s.r) }, shape = Btn) { Text(t("받기", "Download")) }
+                is State.Found -> Button({ AfterUpdate.ask(ctx); Updater.download(s.r) }, shape = Btn) { Text(t("받기", "Download")) }
                 is State.Getting -> OutlinedButton({ Updater.cancel() }, shape = Btn) { Text(t("멈추기", "Stop")) }
                 is State.Ready -> if (Updater.needPermission) Button({ Updater.askPermission(ctx) }, shape = Btn) { Text(t("허용 화면 열기", "Open settings")) }
                     else Button({ Updater.install(ctx) }, enabled = !busy, shape = Btn) { Text(t("설치", "Install")) }

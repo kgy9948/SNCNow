@@ -298,8 +298,8 @@ private fun HowTo(s: Snap, cfg: Config) {
         if (open) {
             Sub(t("• Windows 탐색기: 내 PC › 마우스 오른쪽 › '네트워크 위치 추가' › http://$ip:${cfg.davPort} › 사용자 이름 · 비밀번호",
                 "• Windows Explorer: This PC › right-click › 'Add a network location' › http://$ip:${cfg.davPort} › user name and password"))
-            Sub(t("• SNCNow · ClientNow (PC): '네트워크에서 찾기' 에 이 휴대폰이 보이면 WebDAV 로 연결 (FTPS 는 이 휴대폰에서 지원 안 함)",
-                "• SNCNow · ClientNow (PC): this phone appears under 'Find on network' — connect with WebDAV (FTPS isn't available on the phone)"))
+            Sub(t("• SyncPier · ClientNow (PC): '네트워크에서 찾기' 에 이 휴대폰이 보이면 WebDAV 로 연결 (FTPS 는 이 휴대폰에서 지원 안 함)",
+                "• SyncPier · ClientNow (PC): this phone appears under 'Find on network' — connect with WebDAV (FTPS isn't available on the phone)"))
             Sub("• rclone: rclone config → webdav → url http://$ip:${cfg.davPort} · vendor other")
             Sub(t("• FTP 프로그램(FileZilla 등): ftp://$ip:${cfg.ftpPort} · 수동(Passive) 모드 · 암호화 없이",
                 "• FTP apps (FileZilla etc.): ftp://$ip:${cfg.ftpPort} · passive mode · plain FTP (no TLS)"))
@@ -333,8 +333,8 @@ private fun FolderScreen() {
         if (!all) item {
             Card {
                 Title(t("'모든 파일 접근' 허용", "Allow 'All files access'"))
-                Sub(t("PC 에서 사진(DCIM) · Download 같은 폴더를 보고 올리려면 Android 의 '모든 파일 접근' 권한이 필요합니다. SNCNow 는 이 권한으로 고른 폴더만 네트워크에 내주며, 파일을 어디로도 보내지 않습니다.",
-                    "To browse and upload to folders like DCIM or Download from a PC, Android requires 'All files access'. SNCNow only serves the folder you choose and never sends files anywhere on its own."))
+                Sub(t("PC 에서 사진(DCIM) · Download 같은 폴더를 보고 올리려면 Android 의 '모든 파일 접근' 권한이 필요합니다. SyncPier 는 이 권한으로 고른 폴더만 네트워크에 내주며, 파일을 어디로도 보내지 않습니다.",
+                    "To browse and upload to folders like DCIM or Download from a PC, Android requires 'All files access'. SyncPier only serves the folder you choose and never sends files anywhere on its own."))
                 Sub(t("허용하지 않으면 앱 폴더(Android/data/com.namulabs.sncnow/files)만 공유합니다.", "Without it, only the app folder (Android/data/com.namulabs.sncnow/files) is shared."), p.warn)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = allFiles, shape = Btn) { Text(if (Build.VERSION.SDK_INT >= 30) t("설정 열기", "Open settings") else t("허용", "Allow")) }
@@ -402,7 +402,7 @@ private object Environment2 {
 // ───────────────────────── 설정 › 서버 ─────────────────────────
 
 val DISCOVER_TITLE get() = t("다른 기기가 이 휴대폰을 찾을 수 있게", "Let other devices find this phone")
-val DISCOVER_SUB get() = t("SNCNow · ClientNow 의 '네트워크에서 찾기' 에 답합니다 (UDP 7981)", "Answers 'Find on network' in SNCNow and ClientNow (UDP 7981)")
+val DISCOVER_SUB get() = t("SyncPier · ClientNow 의 '네트워크에서 찾기' 에 답합니다 (UDP 7981)", "Answers 'Find on network' in SyncPier and ClientNow (UDP 7981)")
 
 /** 접속할 때 쓸 이름 · 비밀번호, 읽기 전용, 손님 접속 */
 @Composable

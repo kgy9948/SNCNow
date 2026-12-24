@@ -1,4 +1,4 @@
-"""예시 화면 찍기 (사용자에게 보이지 않는 데스크톱에서, 서버는 켜지 않음).  python tests/shots.py <SNCNow 폴더> <나올 폴더> [페이지,…] [light-ko,dark-en,…]"""
+"""예시 화면 찍기 (사용자에게 보이지 않는 데스크톱에서, 서버는 켜지 않음).  python tests/shots.py <SyncPier 폴더> <나올 폴더> [페이지,…] [light-ko,dark-en,…]"""
 import json, os, shutil, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from gui import App, u
@@ -8,7 +8,7 @@ os.makedirs(out, exist_ok=True)
 for kd in kinds:
     th, lg = kd.split("-"); d = os.path.join(out, "app-" + kd); shutil.rmtree(d, True); shutil.copytree(src, d, ignore=shutil.ignore_patterns("data")); os.makedirs(os.path.join(d, "data")); open(os.path.join(d, "portable.txt"), "w").close()
     json.dump({"theme": th, "lang": lg, "boot.anim": False, "firstrun.done": True, "update.auto": False}, open(os.path.join(d, "data", "settings.json"), "w"))
-    a = App(os.path.join(d, "SNCNow.exe"), d, "--demo"); e = time.time() + 20
+    a = App(os.path.join(d, "SyncPier.exe"), d, "--demo"); e = time.time() + 20
     while not a.tops() and time.time() < e: time.sleep(.2)
     time.sleep(1.2); w = a.tops()[0]
     def req(t): open(os.path.join(d, "data", "open.req"), "w", encoding="utf-8").write(t)

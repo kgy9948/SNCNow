@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- branding/icon.py 가 만든 파일 -->
+<!-- namu/make.py 가 만든 파일 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp" android:height="24dp" android:viewportWidth="54" android:viewportHeight="54">
-  <group android:translateX="-27" android:translateY="-27">
-    <path android:pathData="M38,32h32a5,5 0 0,1 5,5v8a5,5 0 0,1 -5,5h-32a5,5 0 0,1 -5,-5v-8a5,5 0 0,1 5,-5z" android:strokeColor="#FFFFFF" android:strokeWidth="6" android:strokeLineCap="round" android:strokeLineJoin="round" />
-    <path android:pathData="M41,41h10" android:strokeColor="#FFFFFF" android:strokeWidth="6" android:strokeLineCap="round" android:strokeLineJoin="round" />
-    <path android:pathData="M61.2,41a3.8,3.8 0 1,0 7.6,0a3.8,3.8 0 1,0 -7.6,0z" android:fillColor="#FFFFFF" />
-    <path android:pathData="M42,76V60M35.5,66.5L42,60l6.5,6.5" android:strokeColor="#FFFFFF" android:strokeWidth="6" android:strokeLineCap="round" android:strokeLineJoin="round" />
-    <path android:pathData="M66,60V76M59.5,69.5L66,76l6.5,-6.5" android:strokeColor="#FFFFFF" android:strokeWidth="6" android:strokeLineCap="round" android:strokeLineJoin="round" />
-  </group>
+    android:width="24dp" android:height="24dp" android:viewportWidth="56" android:viewportHeight="56">
+    <group android:translateX="-26" android:translateY="-26">
+    <path android:fillType="evenOdd" android:fillColor="#FFFFFF" android:pathData="M31,60L78.5,60C79.88,60 81,61.12 81,62.5L81,64C81,66.21 79.21,68 77,68L29.5,68C28.12,68 27,66.88 27,65.5L27,64C27,61.79 28.79,60 31,60Z" />
+    <path android:fillType="evenOdd" android:fillColor="#FFFFFF" android:pathData="M33,70L40,70C40,70 40,70 40,70L40,77C40,78.66 38.66,80 37,80L36,80C34.34,80 33,78.66 33,77L33,70C33,70 33,70 33,70Z" />
+    <path android:fillType="evenOdd" android:fillColor="#FFFFFF" android:pathData="M50.5,70L57.5,70C57.5,70 57.5,70 57.5,70L57.5,77C57.5,78.66 56.16,80 54.5,80L53.5,80C51.84,80 50.5,78.66 50.5,77L50.5,70C50.5,70 50.5,70 50.5,70Z" />
+    <path android:fillType="evenOdd" android:fillColor="#FFFFFF" android:pathData="M68,70L75,70C75,70 75,70 75,70L75,77C75,78.66 73.66,80 72,80L71,80C69.34,80 68,78.66 68,77L68,70C68,70 68,70 68,70Z" />
+    <path android:fillType="evenOdd" android:fillColor="#FFFFFF" android:pathData="M50,46.2C50,45.48 50.48,45 51.2,45L62.8,45C63.52,45 64,44.52 64,43.8L64,40.2C64,39.48 64.41,39.26 65.01,39.64L77.31,47.43C78.32,48.07 78.32,48.93 77.31,49.57L65.01,57.36C64.41,57.74 64,57.52 64,56.8L64,53.2C64,52.48 63.52,52 62.8,52L51.2,52C50.48,52 50,51.52 50,50.8Z" />
+    <path android:fillType="evenOdd" android:fillColor="#FFFFFF" android:pathData="M58,36.8C58,37.52 57.52,38 56.8,38L45.2,38C44.48,38 44,38.48 44,39.2L44,42.8C44,43.52 43.59,43.74 42.99,43.36L30.69,35.57C29.68,34.93 29.68,34.07 30.69,33.43L42.99,25.64C43.59,25.26 44,25.48 44,26.2L44,29.8C44,30.52 44.48,31 45.2,31L56.8,31C57.52,31 58,31.48 58,32.2Z" />
+    </group>
 </vector>

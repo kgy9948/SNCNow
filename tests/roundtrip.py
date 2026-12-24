@@ -1,5 +1,5 @@
 """프로토콜 왕복 시험 (이 PC 안에서만): 올리기 → 받기 → SHA-256 비교.
-  python tests/roundtrip.py <SNCNow.exe 폴더> <작업 폴더> [옛 ServerNow 폴더] [옛 ClientNow 폴더]
+  python tests/roundtrip.py <SyncPier.exe 폴더> <작업 폴더> [옛 ServerNow 폴더] [옛 ClientNow 폴더]
 SNCNOW_BIND=127.0.0.1 로 127.0.0.1 에서만 받고, 포터블 데이터 · 평소와 다른 포트를 써서 실제 설정 · 포트를 건드리지 않음.
 옛 앱 폴더를 주면 새 ↔ 옛 조합도 시험 (옛 ServerNow 는 127.0.0.1 에만 열도록 고쳐 빌드한 것이어야 함)."""
 import hashlib, json, os, shutil, subprocess, sys, time
@@ -53,11 +53,11 @@ def all_protos(label, cli, srv, base, is_new):
             code, o = run(srv, "ls", "this-pc", "--json"); names = [i["name"] for i in json.loads(o)["items"]]; good = "보낼 것" in names; bad += not good; print("OK   " if good else "FAIL ", label, "'이 PC' 자동 연결 (비밀번호 없이)")
             back = os.path.join(work, "back2"); shutil.rmtree(back, True); os.makedirs(back); run(srv, "get", "이 PC", "/보낼 것", "--to", back); good = tree(os.path.join(back, "보낼 것")) == want; bad += not good; print("OK   " if good else "FAIL ", label, "'이 PC' 받기 해시")
     finally: p.kill(); p.wait()
-cli_new = app("cli_new", new, "SNCNow.exe"); link = None
-all_protos("새 → 새", cli_new, app("srv_new", new, "SNCNow.exe"), 42200, True)
+cli_new = app("cli_new", new, "SyncPier.exe"); link = None
+all_protos("새 → 새", cli_new, app("srv_new", new, "SyncPier.exe"), 42200, True)
 if len(olds) == 2:
     all_protos("새 → 옛 1.7.0", cli_new, app("srv_old", olds[0], "ServerNow.exe"), 42400, False)
-    cli_old = app("cli_old", olds[1], "ClientNow.exe"); srv2 = app("srv_new2", new, "SNCNow.exe")
+    cli_old = app("cli_old", olds[1], "ClientNow.exe"); srv2 = app("srv_new2", new, "SyncPier.exe")
     all_protos("옛 1.7.0 → 새", cli_old, srv2, 42600, True)
     # NowLink: SNCNow 가 만든 것을 옛 ClientNow 가, 옛 ServerNow 가 만든 것을 SNCNow 가 씀
     for lab, s, c, pre, base in (("NowLink 새 서버 ↔ 옛 ClientNow", srv2, cli_old, ["server"], 42600), ("NowLink 옛 ServerNow ↔ 새 앱", os.path.join(work, "srv_old", "ServerNow.exe"), cli_new, [], 42400)):

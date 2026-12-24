@@ -43,7 +43,7 @@ class MainActivity : ComponentActivity() {
     private fun route(i: Intent?) = when (i?.getIntExtra(EXTRA, 0)) { SERVER -> Ui.server(); TRANSFERS -> Ui.files(1); else -> {} }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+        super.onCreate(savedInstanceState); AfterUpdate.korean = { Lang.ko }; AfterUpdate.seen(this)
         enableEdgeToEdge()
         if (savedInstanceState == null) route(intent)
         setContent {

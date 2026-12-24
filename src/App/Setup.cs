@@ -288,7 +288,7 @@ namespace SNCNow
                     ck.Margin = new Padding(T.Dpi(26), 0, 0, 0);
                     kinds.Add((k, ck)); KitForm.Full(c, ck);
                 }
-                KitForm.Full(c, KitForm.Sub("FTP 는 열지 않습니다 (수동 포트가 많고 암호화되지 않음). 켜 둔 서버만 열고, 끄거나 SNCNow 를 끝내거나 제거하면 닫습니다. 공유기에는 1시간 임대로 등록하고 20분마다 다시 등록합니다."));
+                KitForm.Full(c, KitForm.Sub("FTP 는 열지 않습니다 (수동 포트가 많고 암호화되지 않음). 켜 둔 서버만 열고, 끄거나 SyncPier 를 끝내거나 제거하면 닫습니다. 공유기에는 1시간 임대로 등록하고 20분마다 다시 등록합니다."));
                 var res = L.Text(Upnp.Status.Length > 0 ? Upnp.Status + (Upnp.External.Length > 0 ? " · " + I18n.T("바깥 주소") + " " + Upnp.External : "") : "", true, 700);
                 var scan = new TButton("공유기 찾기 (확인만)", BtnKind.Normal, "");
                 scan.Click += async (s, e) =>
@@ -368,10 +368,10 @@ namespace SNCNow
         // ④ 네트워크: 같은 네트워크의 SNCNow · ServerNow 찾기 → 사이트로 저장, 이 PC 의 ServerNow 와 NowLink
         static FirstRun.Step Network() => new FirstRun.Step
         {
-            When = () => Roles.Client, Title = "다른 서버 찾기", Desc = "같은 네트워크에서 켜져 있는 SNCNow · ServerNow 를 찾아 사이트로 저장합니다 (선택).",
+            When = () => Roles.Client, Title = "다른 서버 찾기", Desc = "같은 네트워크에서 켜져 있는 SyncPier · ServerNow 를 찾아 사이트로 저장합니다 (선택).",
             Build = (w, f) =>
             {
-                var c = w.Card(f, "네트워크에서 찾기", "UDP 7981 로 SNCNow · ServerNow (PC · Android) 를 찾습니다");
+                var c = w.Card(f, "네트워크에서 찾기", "UDP 7981 로 SyncPier · ServerNow (PC · Android) 를 찾습니다");
                 var res = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false, BackColor = System.Drawing.Color.Transparent, Margin = Padding.Empty };
                 var find = new TButton("찾기", BtnKind.Primary, "");
                 find.Click += async (s, e) =>
@@ -448,7 +448,7 @@ namespace SNCNow
             var cfg = Hub.Config; bool srv = Roles.Server && cfg.On;
             if (Roles.Server && !cfg.On && !Roles.Client) KitForm.Full(c, L.Text("• " + I18n.T("준비가 되면 '서버' 페이지에서 '서버 켜기' 를 누르세요."), false, 700));
             if (srv) KitForm.Full(c, L.Text(cfg.Users.Count == 0 ? "• " + I18n.T("'사용자' 페이지에서 사용자를 만들고 공유할 폴더를 고르세요.")
-                : "• " + I18n.T(!Roles.Client ? "다른 기기에서 '서버' 페이지의 주소로 접속하세요 (같은 네트워크의 SNCNow 는 자동으로 찾음)." : "다른 기기에서 '한눈에' 의 주소로 접속하세요 (같은 네트워크의 SNCNow 는 자동으로 찾음)."), false, 700));
+                : "• " + I18n.T(!Roles.Client ? "다른 기기에서 '서버' 페이지의 주소로 접속하세요 (같은 네트워크의 SyncPier 는 자동으로 찾음)." : "다른 기기에서 '한눈에' 의 주소로 접속하세요 (같은 네트워크의 SyncPier 는 자동으로 찾음)."), false, 700));
             if (Roles.Client) KitForm.Full(c, L.Text("• " + I18n.T(Roles.Server ? "다른 서버에 접속하려면 '한눈에' 의 '새 연결' 을 누르거나 '사이트' 에 저장해 두세요." : "'파일' 페이지 위쪽에 주소를 넣어 접속하거나, 자주 쓰는 곳은 '사이트' 에 저장해 두세요."), false, 700));
             if (srv) KitForm.Full(c, L.Text("• " + I18n.T("Windows 파일 공유(SMB) 는 'Windows 공유' 페이지에서 따로 관리합니다."), false, 700));
         }

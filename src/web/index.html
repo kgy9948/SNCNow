@@ -4,18 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>SNCNow</title>
+<title>SyncPier</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%233b82f6'/%3E%3Crect x='8' y='8' width='16' height='6' rx='2' fill='white'/%3E%3Crect x='8' y='18' width='16' height='6' rx='2' fill='white' opacity='.8'/%3E%3C/svg%3E">
 <style>
-:root{--bg:#0f1115;--panel:#171a21;--card:#1d212a;--line:#2a303b;--text:#e7e9ee;--sub:#9aa3b2;--acc:#4c8dff;--acc2:#3b6fd8;--ok:#2fbf71;--bad:#ef5b5b;--warn:#e9a23b;--sel:rgba(76,141,255,.16);--hover:rgba(255,255,255,.04);--shadow:0 8px 30px rgba(0,0,0,.35)}
-:root[data-theme=light]{--bg:#f4f6f9;--panel:#ffffff;--card:#ffffff;--line:#e1e5ec;--text:#1b1f27;--sub:#667085;--acc:#2f6fed;--acc2:#2459c4;--sel:rgba(47,111,237,.10);--hover:rgba(0,0,0,.035);--shadow:0 8px 30px rgba(20,30,50,.12)}
+:root{--bg:#0f1115;--panel:#171a21;--card:#1d212a;--line:#2a303b;--text:#e7e9ee;--sub:#9aa3b2;--acc:#6993EA;--acc2:#86A8EE;--on:#101114;--ok:#2fbf71;--bad:#ef5b5b;--warn:#e9a23b;--sel:rgba(105,147,234,.16);--hover:rgba(255,255,255,.04);--shadow:0 8px 30px rgba(0,0,0,.35)}
+:root[data-theme=light]{--bg:#f4f6f9;--panel:#ffffff;--card:#ffffff;--line:#e1e5ec;--text:#1b1f27;--sub:#667085;--acc:#1F5BD8;--acc2:#1A4DB8;--on:#fff;--sel:rgba(31,91,216,.10);--hover:rgba(0,0,0,.035);--shadow:0 8px 30px rgba(20,30,50,.12)}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:14px/1.45 "Segoe UI Variable","Segoe UI","Malgun Gothic",system-ui,sans-serif}
 button,input,select{font:inherit;color:inherit}
 .hidden{display:none!important}
 .btn{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);cursor:pointer;white-space:nowrap}
 .btn:hover{background:var(--hover)}
-.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}.btn.pri:hover{background:var(--acc2)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--on)}.btn.pri:hover{background:var(--acc2)}
 .btn.ghost{border-color:transparent;background:transparent}
 .btn.danger{color:var(--bad)}
 .btn:disabled{opacity:.45;cursor:default}
@@ -62,7 +62,7 @@ tr.it:hover td{background:var(--hover)}tr.it.sel td{background:var(--sel)}
 .fl td.n b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ico{width:22px;height:22px;flex:none}
 .empty{padding:50px;text-align:center;color:var(--sub)}
-.drop{position:fixed;inset:0;background:rgba(40,90,200,.18);border:3px dashed var(--acc);display:grid;place-items:center;font-size:20px;font-weight:600;z-index:30;pointer-events:none}
+.drop{position:fixed;inset:0;background:rgba(31,91,216,.18);border:3px dashed var(--acc);display:grid;place-items:center;font-size:20px;font-weight:600;z-index:30;pointer-events:none}
 .ups{position:fixed;right:18px;bottom:18px;width:340px;max-width:calc(100% - 36px);background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:12px 14px;z-index:20}
 .ups .u{margin-top:8px;font-size:12.5px}
 .bar{height:5px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:4px}.bar i{display:block;height:100%;background:var(--acc);width:0}
@@ -98,21 +98,21 @@ input[type=checkbox]{accent-color:var(--acc);width:16px;height:16px;cursor:point
 <div id="login" class="hidden">
   <form class="box" id="loginForm" autocomplete="on">
     <div class="logo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><circle cx="7" cy="7.5" r=".6" fill="#fff"/><circle cx="7" cy="16.5" r=".6" fill="#fff"/></svg></div>
-    <h1 id="srvName">SNCNow</h1>
+    <h1 id="srvName">SyncPier</h1>
     <div class="sub" id="loginSub" data-t>공유된 파일에 접속합니다</div>
     <input class="in" id="lu" name="username" autocomplete="username" data-ph="사용자 이름">
     <input class="in" id="lp" name="password" type="password" autocomplete="current-password" data-ph="비밀번호">
     <div class="row" style="margin-top:12px" id="admRow"><div class="sw" id="admSw"></div><span data-t>관리자로 로그인</span></div>
     <button class="btn pri" type="submit" data-t>로그인</button>
     <div id="loginErr"></div>
-    <div class="row" style="justify-content:space-between;margin-top:6px"><span class="sub" style="font-size:12px">SNCNow Web</span><button type="button" class="btn ghost" id="thBtn0" style="height:28px;padding:0 8px"></button></div>
+    <div class="row" style="justify-content:space-between;margin-top:6px"><span class="sub" style="font-size:12px">SyncPier Web</span><button type="button" class="btn ghost" id="thBtn0" style="height:28px;padding:0 8px"></button></div>
   </form>
 </div>
 
 <div id="app" class="hidden">
   <div class="top">
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--acc)" stroke-width="2"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/></svg>
-    <span class="name" id="topName">SNCNow</span><span class="tag" id="topRole"></span>
+    <span class="name" id="topName">SyncPier</span><span class="tag" id="topRole"></span>
     <span class="sp"></span>
     <span class="sub" id="topUser"></span>
     <button class="btn ghost" id="thBtn" title=""></button>
@@ -173,7 +173,7 @@ const EN = {"공유된 파일에 접속합니다":"Sign in to the shared files",
 "{0}개 선택":"{0} selected","새 폴더 이름":"New folder name","새 이름":"New name","{0}개를 지울까요? 되돌릴 수 없습니다.":"Delete {0} item(s)? This cannot be undone.","확인":"OK","취소":"Cancel","닫기":"Close",
 "이미 있습니다. 덮어쓸까요?":"already exists. Overwrite?","올리는 중":"Uploading","완료":"Done","실패":"Failed","남은 공간 {0} / 전체 {1}":"{0} free of {1}",
 "아이디 또는 비밀번호가 틀립니다":"Wrong user name or password","잠시 막혔습니다 (로그인을 여러 번 틀림). 15분 뒤 다시 시도하세요.":"Temporarily blocked after too many failed sign-ins. Try again in 15 minutes.",
-"관리자 비밀번호가 정해지지 않았습니다 (SNCNow 설정 › 웹)":"No administrator password set (SNCNow Settings › Web)","연결 수 제한으로 들어갈 수 없습니다":"Connection limit reached",
+"관리자 비밀번호가 정해지지 않았습니다 (SyncPier 설정 › 웹)":"No administrator password set (SyncPier Settings › Web)","연결 수 제한으로 들어갈 수 없습니다":"Connection limit reached",
 "한눈에":"Overview","접속":"Connections","활동":"Activity","설정":"Settings","서버":"Servers","켜짐":"On","꺼짐":"Off","오류":"Error","포트":"Port","접속 주소":"Addresses",
 "사용자 추가":"Add user","편집":"Edit","사용":"Enabled","사용 안 함":"Disabled","마지막 로그인":"Last sign-in","보이는 폴더":"Visible folders","폴더 추가":"Add folder","속도 제한 (MB/s)":"Speed limit (MB/s)",
 "동시 연결":"Connections","이 사용자만 따로 제한":"Separate limits for this user","0 = 제한 없음":"0 = no limit","저장":"Save","만들기":"Create","지금 접속한 사람이 없습니다":"Nobody is connected",
@@ -185,7 +185,7 @@ const EN = {"공유된 파일에 접속합니다":"Sign in to the shared files",
 "CPU 우선순위":"CPU priority","낮음":"Low","낮은 편":"Below normal","보통":"Normal","높은 편":"Above normal","효율 모드":"Efficiency mode","관리자 비밀번호":"Administrator password","지금 비밀번호":"Current password","새 비밀번호 (8자 이상)":"New password (8+ characters)",
 "바꾸기":"Change","저장했습니다":"Saved","바꾼 포트로 다시 접속하세요":"Reconnect on the new port","새 비밀번호 (바꾸지 않으려면 비워 두기)":"New password (leave empty to keep)","폴더 고르기":"Choose folder","이 폴더 선택":"Select this folder","위로":"Up",
 "사용자 {0} 을(를) 지울까요?":"Delete user {0}?","모든 활동":"All activity","최근 활동":"Recent activity","테마":"Theme","자동":"Auto","다크":"Dark","라이트":"Light","읽기 · 쓰기 허용":"Allow write","NowLink 연결됨":"ClientNow linked","공개 키 {0}개":"{0} public key(s)",
-"Windows 공유 · 자동 실행 · NowLink 는 이 PC 의 SNCNow 창에서 바꿉니다 (관리자 권한이 필요).":"Windows sharing, autostart and NowLink are changed in the SNCNow window on this PC (needs admin rights).",
+"Windows 공유 · 자동 실행 · NowLink 는 이 PC 의 SyncPier 창에서 바꿉니다 (관리자 권한이 필요).":"Windows sharing, autostart and NowLink are changed in the SyncPier window on this PC (needs admin rights).",
 "링크":"Link","내 링크":"My links","공유 링크":"Share link","공유 링크 만들기":"Create share link","기한":"Expires","1일":"1 day","7일":"7 days","30일":"30 days","기한 없음":"No expiry","한 번만 받기":"Single download",
 "로그인 없이 이 주소로 받을 수 있습니다. 주소는 지금만 보이니 복사해 두세요.":"Anyone with this address can download without signing in. The address is shown only now — copy it.","복사":"Copy","복사했습니다":"Copied","만들었습니다":"Created",
 "폴더는 ZIP 으로 받습니다.":"Folders are downloaded as ZIP.","아직 없습니다":"None yet","끝남":"Ended","{0} 까지":"until {0}","{0}번 받음":"{0} download(s)","링크를 끊을까요?":"Disable this link?",
@@ -256,14 +256,14 @@ $("admSw").onclick = () => { admMode = !admMode; $("admSw").classList.toggle("on
 $("loginForm").onsubmit = async e => {
   e.preventDefault(); $("loginErr").textContent = "";
   try { await api("login", {user:$("lu").value.trim(), pass:$("lp").value, admin:admMode}); $("lp").value = ""; await start(); }
-  catch (x) { $("loginErr").textContent = x.status===429 ? T("잠시 막혔습니다 (로그인을 여러 번 틀림). 15분 뒤 다시 시도하세요.") : x.status===403 && admMode ? T("관리자 비밀번호가 정해지지 않았습니다 (SNCNow 설정 › 웹)") : x.status===503 ? T("연결 수 제한으로 들어갈 수 없습니다") + " — " + x.message : T("아이디 또는 비밀번호가 틀립니다"); }
+  catch (x) { $("loginErr").textContent = x.status===429 ? T("잠시 막혔습니다 (로그인을 여러 번 틀림). 15분 뒤 다시 시도하세요.") : x.status===403 && admMode ? T("관리자 비밀번호가 정해지지 않았습니다 (SyncPier 설정 › 웹)") : x.status===503 ? T("연결 수 제한으로 들어갈 수 없습니다") + " — " + x.message : T("아이디 또는 비밀번호가 틀립니다"); }
 };
 $("logout").onclick = async () => { try { await api("logout", {}); } catch {} me = null; showLogin(); };
 $("thBtn").onclick = cycleTheme; $("thBtn0").onclick = cycleTheme;
 
 async function start(){
   const j = await api("me");
-  $("srvName").textContent = j.server || "SNCNow"; document.title = (j.server || "SNCNow") + " · SNCNow";
+  $("srvName").textContent = j.server || "SyncPier"; document.title = (j.server || "SyncPier") + " · SyncPier";
   if (!j.ok){ $("admRow").classList.toggle("hidden", !j.admin); if (location.pathname === "/admin" && j.admin && !admMode) $("admSw").click(); showLogin(); return; }
   me = j;
   $("login").classList.add("hidden"); $("app").classList.remove("hidden");
@@ -436,7 +436,7 @@ function draw(){
 }
 function head(m, t, sub){ m.append(h("h2",null,T(t)), h("div",{class:"sub"}, sub||"")); }
 function drawHome(m){
-  head(m, "한눈에", st.server.name + " · SNCNow " + st.server.version);
+  head(m, "한눈에", st.server.name + " · SyncPier " + st.server.version);
   const c = h("div",{class:"card"}, h("h3",null,T("서버")));
   const g = h("div",{class:"srv"});
   st.servers.forEach(s => g.append(h("div",null, h("div",null, h("span",{class:"dot"+(s.running?" on":s.error?" err":"")}), h("b",null,PROTO[s.name]||s.name)),
@@ -552,7 +552,7 @@ function drawSettings(m){
   (st.links||[]).forEach(l => lk.append(h("div",{class:"row",style:"justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"},
     h("div",{style:"min-width:0"}, h("div",{style:"overflow:hidden;text-overflow:ellipsis;white-space:nowrap"}, h("b",null,l.user), "  ", l.path), h("div",{class:"sub",style:"font-size:12px"}, linkState(l))),
     h("button",{class:"btn danger",style:"height:28px",onclick:async()=>{ if (!await confirmBox(T("링크를 끊을까요?"), true)) return; await api("a/unshare",{id:l.id}); refresh(); }},T("끊기")))));
-  m.append(pp, sec, lim, h("div",{class:"row",style:"margin-bottom:14px"}, save), lk, pw, h("div",{class:"sub"},T("Windows 공유 · 자동 실행 · NowLink 는 이 PC 의 SNCNow 창에서 바꿉니다 (관리자 권한이 필요).")));
+  m.append(pp, sec, lim, h("div",{class:"row",style:"margin-bottom:14px"}, save), lk, pw, h("div",{class:"sub"},T("Windows 공유 · 자동 실행 · NowLink 는 이 PC 의 SyncPier 창에서 바꿉니다 (관리자 권한이 필요).")));
 }
 
 applyTheme();

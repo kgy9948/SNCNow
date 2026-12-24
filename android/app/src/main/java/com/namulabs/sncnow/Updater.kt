@@ -103,20 +103,20 @@ object Updater {
         runCatching { UpdateCore.fromSite(text("$site/releases.json"), System.currentTimeMillis()) }.getOrNull()?.let { return it }
         val err: Throwable
         try { return latestFromApi() } catch (e: Throwable) { err = e }
-        val c = connect("$web/kgy9948/SNCNow/releases/latest").apply { instanceFollowRedirects = false }
+        val c = connect("$web/kgy9948/SyncPier/releases/latest").apply { instanceFollowRedirects = false }
         try {
             if (c.responseCode in 300..399) return UpdateCore.fromRedirect(c.getHeaderField("Location") ?: "", web)
             if (c.responseCode == 404) return null
             throw err
         } finally { c.disconnect() }
     }
-    private fun latestFromApi() = UpdateCore.release(JSONObject(text("$api/repos/kgy9948/SNCNow/releases/latest")))
+    private fun latestFromApi() = UpdateCore.release(JSONObject(text("$api/repos/kgy9948/SyncPier/releases/latest")))
 
     private fun connect(u: String): HttpURLConnection {
         if (base.isEmpty() && !u.startsWith("https://")) throw IOException("https only")
         return (URL(u).openConnection() as HttpURLConnection).apply {
             connectTimeout = 10_000; readTimeout = 20_000
-            setRequestProperty("User-Agent", "SNCNow-Android/" + BuildConfig.VERSION_NAME)
+            setRequestProperty("User-Agent", "SyncPier-Android/" + BuildConfig.VERSION_NAME)
             setRequestProperty("Accept", "application/json, */*")
         }
     }
@@ -171,7 +171,7 @@ object Updater {
     fun skip(r: Release) { sp.edit().putString("skip", r.version).apply(); forget(); open = false }
     private fun forget() { job++; state = State.Idle; needPermission = false; sp.edit().remove("ready").apply(); thread { dir().listFiles()?.forEach { it.delete() } } }
 
-    /** 시스템 설치 창으로 넘김. 'SNCNow 의 앱 설치 허용' 이 꺼져 있으면 먼저 안내 */
+    /** 시스템 설치 창으로 넘김. 'SyncPier 의 앱 설치 허용' 이 꺼져 있으면 먼저 안내 */
     fun install(ctx: Context) {
         val s = state as? State.Ready ?: return
         if (!app.packageManager.canRequestPackageInstalls()) { needPermission = true; return }
@@ -184,7 +184,7 @@ object Updater {
                 if (bad != null) { forget(); state = State.Failed(say(bad)); return@post }
                 val u = FileProvider.getUriForFile(app, app.packageName + ".files", s.file)
                 val i = Intent(Intent.ACTION_VIEW).setDataAndType(u, "application/vnd.android.package-archive").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                runCatching { ctx.startActivity(i) }.onFailure { state = State.Failed(t("설치 창을 열지 못했습니다.", "Couldn't open the installer.")) }
+                AfterUpdate.mark(ctx); runCatching { ctx.startActivity(i) }.onFailure { state = State.Failed(t("설치 창을 열지 못했습니다.", "Couldn't open the installer.")) }
             }
         }
     }
@@ -222,7 +222,7 @@ object Updater {
     private fun say(b: UpdateCore.Bad): String = when (b) {
         UpdateCore.Bad.SIZE, UpdateCore.Bad.HASH -> t("받은 파일이 원본과 달라 지웠습니다. 다시 받아 주세요.", "The downloaded file didn't match the original and was deleted. Download it again.")
         UpdateCore.Bad.NOT_APK -> t("받은 파일이 앱 설치 파일이 아니라 지웠습니다.", "The downloaded file isn't an app package and was deleted.")
-        UpdateCore.Bad.PACKAGE, UpdateCore.Bad.SIGNER -> t("받은 파일이 SNCNow 를 만든 곳의 것이 아니라 지웠습니다. 설치하지 않았습니다.", "The downloaded file doesn't come from the makers of SNCNow. It was deleted and not installed.")
+        UpdateCore.Bad.PACKAGE, UpdateCore.Bad.SIGNER -> t("받은 파일이 SyncPier 를 만든 곳의 것이 아니라 지웠습니다. 설치하지 않았습니다.", "The downloaded file doesn't come from the makers of SyncPier. It was deleted and not installed.")
         UpdateCore.Bad.OLD -> t("받은 파일이 지금 버전보다 새것이 아니라 지웠습니다.", "The downloaded file isn't newer than this version and was deleted.")
     }
 }

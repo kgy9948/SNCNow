@@ -141,7 +141,7 @@ class HttpConn(private val sock: Socket) {
         val sb = StringBuilder()
         sb.append("HTTP/1.1 ").append(code).append(' ').append(reason(code)).append("\r\n")
         sb.append("Date: ").append(HttpBits.httpDate(System.currentTimeMillis())).append("\r\n")
-        sb.append("Server: SNCNow-Android/").append(Hub.appVersion).append("\r\n")
+        sb.append("Server: SyncPier-Android/").append(Hub.appVersion).append("\r\n")
         for ((k, v) in headers) sb.append(k).append(": ").append(v).append("\r\n")
         if (len != null) sb.append("Content-Length: ").append(len).append("\r\n") else closeAfter = true
         if (closeAfter) sb.append("Connection: close\r\n")
@@ -380,7 +380,7 @@ class HttpConn(private val sock: Socket) {
     }
 
     private fun zip(dir: File) {
-        val name = (if (req.path == "/") "SNCNow" else dir.name) + ".zip"
+        val name = (if (req.path == "/") "SyncPier" else dir.name) + ".zip"
         head(200, listOf("Content-Type" to "application/zip", "Content-Disposition" to disposition(name), "Cache-Control" to "no-store"), null)
         if (req.method == "HEAD") return
         Hub.log("download", t("$who ZIP 으로 받음 ${req.path}", "$who downloaded ${req.path} as ZIP"))

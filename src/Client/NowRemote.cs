@@ -64,7 +64,7 @@ namespace SncClient
             catch (IOException ex) { _sock.Close(); throw new RemoteException(Remotes.Friendly(ex)); }
             _s = new BufferedStream(ssl, 256 * 1024);
             _s.Write(Encoding.ASCII.GetBytes(Magic), 0, 4);
-            var h = MiniJson.O("op", "hello", "client", "SNCNow " + Kit.Version + " (" + Environment.MachineName + ")");
+            var h = MiniJson.O("op", "hello", "client", "SyncPier " + Kit.Version + " (" + Environment.MachineName + ")");
             if (token != null) h["token"] = token; else { h["user"] = _user; h["pass"] = _pw; }
             var r = Call(h);
             _token = S(r, "token"); Server = S(r, "server");

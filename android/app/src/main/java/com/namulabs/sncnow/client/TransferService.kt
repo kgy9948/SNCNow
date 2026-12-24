@@ -80,7 +80,7 @@ class TransferService : Service() {
                     else t("전송 중 ${act.size}개", "Transferring ${act.size}") + (run.firstOrNull()?.let { " · " + it.name } ?: "")
         val text = fmtSize(done) + " / " + fmtSize(total) + (if (speed > 0) " · " + fmtSize(speed) + "/s · " + t("남은 시간 ", "") + fmtTime(if (speed > 0) (total - done) / speed else -1) + t("", " left") else "")
         val b = NotificationCompat.Builder(this, CH).setSmallIcon(android.R.drawable.stat_sys_download).setContentTitle(title).setContentText(text)
-            .setColor(0xFF2F7BD0.toInt()).setOngoing(true).setOnlyAlertOnce(true).setContentIntent(open).setSilent(true)
+            .setColor(0xFF1F5BD8.toInt()).setOngoing(true).setOnlyAlertOnce(true).setContentIntent(open).setSilent(true)
             .addAction(0, t("모두 취소", "Cancel all"), cancel)
         if (total > 0) b.setProgress(1000, (done * 1000 / total).toInt().coerceIn(0, 1000), false) else b.setProgress(0, 0, true)
         return b.build()

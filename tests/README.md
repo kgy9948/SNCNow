@@ -12,7 +12,7 @@ python tests/roles.py      out work <옛 ServerNow 폴더> <옛 ClientNow 폴더
 python tests/background.py out work                                         # 로그인 전에 켜진 서버와 창이 이어지는지
 python tests/roles_gui.py  out work                                         # 쓸 기능: 처음 설정 · 스위치 (실제 창)
 python tests/shots.py      out shots                                        # 예시 화면 (라이트 · 다크, 한 · 영)
-dotnet build tests/update -o upd -p:App=<out\SNCNow.exe 전체 경로>              # 업데이트 확인 (가짜 릴리스 JSON). upd 에 portable.txt 를 두고 updatetest.exe 실행
+dotnet build tests/update -o upd -p:App=<out\SyncPier.exe 전체 경로>              # 업데이트 확인 (가짜 릴리스 JSON). upd 에 portable.txt 를 두고 updatetest.exe 실행
 ```
 Android 와 실제 PC 서버: `./gradlew assembleRelease -Pe2e` 로 만든 시험용 APK 를 에뮬레이터에 넣고 `E2eActivity` 를 부름 (`android/app/src/e2e`). 에뮬레이터에서 이 PC 는 `10.0.2.2`, FTP 의 패시브 포트는 `adb reverse` 로 이어 줌.
 

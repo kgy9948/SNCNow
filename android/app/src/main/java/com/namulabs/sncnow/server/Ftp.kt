@@ -90,7 +90,7 @@ class FtpSession(private val sock: Socket, private val srv: FtpServer) {
     fun run() {
         try {
             sock.soTimeout = 15 * 60_000
-            reply("220 SNCNow for Android ready")
+            reply("220 SyncPier for Android ready")
             while (true) {
                 val line = try { HttpBits.readLine(ins, 8192) } catch (e: SocketTimeoutException) { reply("421 Timeout"); null } ?: break
                 client.last = System.currentTimeMillis()
@@ -130,14 +130,14 @@ class FtpSession(private val sock: Socket, private val srv: FtpServer) {
                     reply("530 Login incorrect")
                 } else { acc = a; client.user = a.user; who = whoName(a, ip); reply("230 Logged in" + if (a.write) "" else " (read-only)") }
             }
-            "AUTH" -> reply("502 TLS is not available on SNCNow for Android")
+            "AUTH" -> reply("502 TLS is not available on SyncPier for Android")
             "PBSZ", "PROT" -> reply("502 TLS is not available")
             "SYST" -> reply("215 UNIX Type: L8")
             "FEAT" -> reply("211-Features:\r\n UTF8\r\n EPSV\r\n PASV\r\n MLST type*;size*;modify*;perm*;\r\n MDTM\r\n MFMT\r\n SIZE\r\n REST STREAM\r\n211 End")
             "OPTS" -> reply(if (arg.trim().uppercase().startsWith("UTF8")) "200 UTF8 is always on" else "200 OK")
             "CLNT" -> reply("200 Nice to meet you")
             "NOOP" -> reply("200 OK")
-            "HELP" -> reply("214 SNCNow for Android")
+            "HELP" -> reply("214 SyncPier for Android")
             "QUIT" -> { reply("221 Bye"); return false }
             "PWD", "XPWD" -> reply("257 \"${cwd.replace("\"", "\"\"")}\" is the current directory")
             "CWD", "XCWD" -> {
@@ -149,7 +149,7 @@ class FtpSession(private val sock: Socket, private val srv: FtpServer) {
             "MODE" -> reply(if (arg.trim().uppercase() == "S") "200 OK" else "504 Only stream mode")
             "STRU" -> reply(if (arg.trim().uppercase() == "F") "200 OK" else "504 Only file structure")
             "ALLO" -> reply("202 No storage allocation necessary")
-            "STAT" -> if (arg.isBlank()) reply("211 SNCNow for Android, ${if (canWrite()) "read-write" else "read-only"}") else reply("502 Use LIST")
+            "STAT" -> if (arg.isBlank()) reply("211 SyncPier for Android, ${if (canWrite()) "read-write" else "read-only"}") else reply("502 Use LIST")
             "PASV" -> pasvCmd(false)
             "EPSV" -> if (arg.trim().uppercase() == "ALL") reply("200 EPSV ALL ok") else pasvCmd(true)
             "PORT", "EPRT" -> reply("502 Active mode is not supported. Use passive mode (PASV/EPSV).")

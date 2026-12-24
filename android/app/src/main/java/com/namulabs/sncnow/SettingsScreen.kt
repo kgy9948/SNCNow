@@ -18,8 +18,8 @@ import com.namulabs.sncnow.server.NetworkCard
 import com.namulabs.sncnow.server.PortsCard
 import com.namulabs.sncnow.server.StartupCard
 
-const val SITE = "https://kgy9948.github.io/SNCNow/"
-const val REPO = "https://github.com/kgy9948/SNCNow"
+const val SITE = "https://kgy9948.github.io/SyncPier/"
+const val REPO = "https://github.com/kgy9948/SyncPier"
 
 @Composable
 fun SettingsScreen() {
@@ -61,13 +61,13 @@ private fun AboutCard() {
     val ctx = LocalContext.current
     Card {
         Title(t("정보", "About"))
-        Text("SNCNow for Android " + BuildConfig.VERSION_NAME, color = p.text)
+        Text("SyncPier for Android " + BuildConfig.VERSION_NAME, color = p.text)
         Sub("NAMU.LABS · MIT License")
         Sub(t("서버 · 파일 전송과 새 버전 확인(끌 수 있음) 말고는 어디에도 접속하지 않습니다.", "Connects nowhere except for serving and transferring your files and checking for new versions (can be turned off)."))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton({ open(ctx, SITE) }, shape = Btn) { Text(t("사이트", "Website")) }
             OutlinedButton({ open(ctx, REPO) }, shape = Btn) { Text("GitHub") }
-            OutlinedButton({ open(ctx, "mailto:kgy9948@naver.com?subject=" + Uri.encode("[SNCNow Android " + BuildConfig.VERSION_NAME + "]")) }, shape = Btn) { Text(t("문의 · 버그 신고", "Contact · report a bug")) }
+            OutlinedButton({ open(ctx, "mailto:kgy9948@naver.com?subject=" + Uri.encode("[SyncPier Android " + BuildConfig.VERSION_NAME + "]")) }, shape = Btn) { Text(t("문의 · 버그 신고", "Contact · report a bug")) }
         }
     }
 }

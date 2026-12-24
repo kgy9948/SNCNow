@@ -233,7 +233,7 @@ namespace NowNet
                         if (scp == null)
                         {
                             Reply(true); c.Type = "exec";
-                            c.WriteStderr("SNCNow: '" + cmd + "' — only SFTP and SCP are available on this server.\r\n");
+                            c.WriteStderr("SyncPier: '" + cmd + "' — only SFTP and SCP are available on this server.\r\n");
                             c.SendExit(127); c.SendEof(); c.Close();
                             return;
                         }
@@ -243,7 +243,7 @@ namespace NowNet
                     }
                 case "shell":
                     Reply(true); c.Type = "shell";
-                    var msg = Encoding.UTF8.GetBytes("SNCNow " + Kit.Version + " — this server provides file transfer only (SFTP / SCP).\r\nConnect with: sftp " + (Servers.Ssh.Port != 22 ? "-P " + Servers.Ssh.Port + " " : "") + _user.Name + "@" + Net.LocalName() + "\r\n");
+                    var msg = Encoding.UTF8.GetBytes("SyncPier " + Kit.Version + " — this server provides file transfer only (SFTP / SCP).\r\nConnect with: sftp " + (Servers.Ssh.Port != 22 ? "-P " + Servers.Ssh.Port + " " : "") + _user.Name + "@" + Net.LocalName() + "\r\n");
                     try { c.Write(msg, 0, msg.Length); } catch { }
                     c.SendExit(1); c.SendEof(); c.Close();
                     return;

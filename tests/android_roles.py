@@ -71,7 +71,7 @@ if "crash" in parts:
     ck("서버 켜짐", up()); sh("am start -n %s/.E2eActivity --es crash CLIENT" % PK); time.sleep(12); ck("저장 직후 앱이 죽어도 서버가 되살아나지 않음", not up() and not svc()); launch(); ck("다시 열면 클라이언트만", tabs() == ["파일", "전송 목록", "설정"], tabs()); ck("부팅 수신기도 꺼짐", boot_off())
     tap("설정"); tap("서버 기능"); time.sleep(1)
 if "busy" in parts:
-    d = os.path.join(out, "srv"); shutil.rmtree(d, True); shutil.copytree(pc, d, ignore=shutil.ignore_patterns("data")); open(d + "/portable.txt", "w").close(); exe = os.path.join(d, "SNCNow.exe"); share = os.path.join(out, "share"); os.makedirs(share, exist_ok=True); big = os.urandom(24 << 20); open(share + "/big.bin", "wb").write(big)
+    d = os.path.join(out, "srv"); shutil.rmtree(d, True); shutil.copytree(pc, d, ignore=shutil.ignore_patterns("data")); open(d + "/portable.txt", "w").close(); exe = os.path.join(d, "SyncPier.exe"); share = os.path.join(out, "share"); os.makedirs(share, exist_ok=True); big = os.urandom(24 << 20); open(share + "/big.bin", "wb").write(big)
     e = dict(os.environ, SNCNOW_BIND="127.0.0.1", SNCNOW_SIM=os.path.join(out, "sim.json")); r = lambda *a: subprocess.run([exe, *a], env=e, capture_output=True, stdin=subprocess.DEVNULL)
     r("user", "add", "me", "--password", "pass-1234", "--path", share); [r("set", k + "-port", str(44710 + i)) for i, k in enumerate(("sftp", "ftp", "dav", "now", "web"))]; r("set", "discovery", "off"); p = d + "/data/server.json"; o = json.load(open(p, encoding="utf-8")); o["limits"].update(preset=3, down=900, up=900); json.dump(o, open(p, "w", encoding="utf-8"))
     s = subprocess.Popen([exe, "serve"], env=e, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(3)

@@ -23,11 +23,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
-/** Now 앱 공통 '심플 라이트 · 심플 다크' (포인트 색만 SNCNow 파랑 #2F7BD0, 다크에서는 읽기 쉽게 조금 밝게) */
+/** Now 앱 공통 '심플 라이트 · 심플 다크' (포인트 색만 아이콘의 파랑) */
 class Pal(val dark: Boolean, val window: Color, val surface: Color, val border: Color, val text: Color, val sub: Color, val accent: Color, val onAccent: Color, val good: Color, val warn: Color, val bad: Color)
 private fun c(rgb: Long) = Color(0xFF000000 or rgb)
-private val Light = Pal(false, c(0xF5F6FA), c(0xFFFFFF), c(0xE3E5EC), c(0x15171C), c(0x5F6473), c(0x2F7BD0), c(0xFFFFFF), c(0x23813A), c(0xA86A00), c(0xCB3A3A))
-private val Dark = Pal(true, c(0x111215), c(0x1B1C21), c(0x2E3038), c(0xECECF1), c(0x9A9CAA), c(0x5FA3EA), c(0x06182B), c(0x46D17E), c(0xFFC14D), c(0xFF6B6B))
+private val Light = Pal(false, c(0xF5F6FA), c(0xFFFFFF), c(0xE3E5EC), c(0x15171C), c(0x5F6473), c(0x1F5BD8), c(0xFFFFFF), c(0x23813A), c(0xA86A00), c(0xCB3A3A))
+private val Dark = Pal(true, c(0x111215), c(0x1B1C21), c(0x2E3038), c(0xECECF1), c(0x9A9CAA), c(0x6993EA), c(0x101114), c(0x46D17E), c(0xFFC14D), c(0xFF6B6B))
 val LocalPal = staticCompositionLocalOf { Dark }
 val CardShape = RoundedCornerShape(16.dp)
 val Btn = RoundedCornerShape(11.dp)

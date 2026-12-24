@@ -1,4 +1,4 @@
-"""옛 설정 가져오기 · 명령줄 · 찾기 시험.  python tests/import_cli.py <SNCNow 폴더> <작업 폴더> <옛 ServerNow 폴더> <옛 ClientNow 폴더>"""
+"""옛 설정 가져오기 · 명령줄 · 찾기 시험.  python tests/import_cli.py <SyncPier 폴더> <작업 폴더> <옛 ServerNow 폴더> <옛 ClientNow 폴더>"""
 import hashlib, json, os, shutil, subprocess, sys, time, socket
 sys.stdout.reconfigure(encoding="utf-8")
 new, work, osrv, ocli = (os.path.abspath(x) for x in sys.argv[1:5])
@@ -9,7 +9,7 @@ def ck(name, ok, info=""):
     global bad; bad += not ok; print(("OK   " if ok else "FAIL ") + name + ("" if ok else "\n     " + str(info)[:600]), flush=True)
 def app(n, src, exe): d = os.path.join(work, n); shutil.rmtree(d, True); shutil.copytree(src, d, ignore=shutil.ignore_patterns("data")); open(os.path.join(d, "portable.txt"), "w").close(); return os.path.join(d, exe)
 def snap(d): return {os.path.relpath(os.path.join(r, f), d): (hashlib.sha256(open(os.path.join(r, f), "rb").read()).hexdigest(), os.path.getmtime(os.path.join(r, f))) for r, _, fs in os.walk(d) for f in fs}
-S, C, N = app("i_srv", osrv, "ServerNow.exe"), app("i_cli", ocli, "ClientNow.exe"), app("i_new", new, "SNCNow.exe")
+S, C, N = app("i_srv", osrv, "ServerNow.exe"), app("i_cli", ocli, "ClientNow.exe"), app("i_new", new, "SyncPier.exe")
 share = os.path.join(work, "i_share"); os.makedirs(share, exist_ok=True); open(os.path.join(share, "hello.txt"), "w").write("hi")
 run(S, "user", "add", "family", "--password", "old-pass-1", "--path", share, "--write"); run(S, "user", "add", "guest", "--password", "old-pass-2", "--path", share)
 for k, v in (("sftp-port", 42810), ("ftp-port", 42811), ("dav-port", 42812), ("now-port", 42813), ("web-port", 42814), ("name", "OLD-SRV"), ("deny-ips", "203.0.113.0/24"), ("discovery", "off")): run(S, "set", k, str(v))
@@ -34,7 +34,7 @@ try:
     c, o = run(C, "ls", "NowLink (이 PC)"); ck("옛 ClientNow 의 옛 NowLink 토큰도 그대로 통함", c == 0 and "hello.txt" in o, o)
     c, o = run(N, "sites", "has-local"); ck("sites has-local = 0", c == 0, o)
     run(N, "server", "set", "discovery", "on"); time.sleep(1.5)
-    k = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); k.settimeout(3); k.sendto(b"NOWDISCOVER1", ("127.0.0.1", 7981)); d = json.loads(k.recv(4096)); ck("찾기 응답 (UDP 7981)", d["now"] == 42813 and d["app"] == "SNCNow" and d["name"] == "OLD-SRV", d)
+    k = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); k.settimeout(3); k.sendto(b"NOWDISCOVER1", ("127.0.0.1", 7981)); d = json.loads(k.recv(4096)); ck("찾기 응답 (UDP 7981)", d["now"] == 42813 and d["app"] == "SyncPier" and d["name"] == "OLD-SRV", d)
     c, o = run(N, "discover", "--json"); ck("discover 명령", c == 0 and any(x["now"] == 42813 for x in json.loads(o)), o)
     c, o = run(N, "server", "set", "now", "off"); time.sleep(1.5); c, o = run(N, "ls", "this-pc"); ck("NOW 를 꺼도 '이 PC' 는 됨 (127.0.0.1 전용)", c == 0, o)
     k.sendto(b"NOWDISCOVER1", ("127.0.0.1", 7981)); d = json.loads(k.recv(4096)); ck("꺼 둔 NOW 는 찾기에 안 보임", d["now"] == 0, d); run(N, "server", "set", "now", "on"); time.sleep(1.5)

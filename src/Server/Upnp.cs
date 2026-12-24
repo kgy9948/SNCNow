@@ -75,7 +75,7 @@ namespace NowNet
                 var done = new List<Map>(); var errs = new List<string>();
                 foreach (var m in want)
                 {
-                    string err = Add(g, m.Port, "SNCNow " + KindLabel(m.What));
+                    string err = Add(g, m.Port, "SyncPier " + KindLabel(m.What));
                     if (err == null) done.Add(m); else errs.Add(KindLabel(m.What) + " " + m.Port + ": " + err);
                 }
                 SaveRecord(g, done);

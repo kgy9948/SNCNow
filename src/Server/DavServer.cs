@@ -204,7 +204,7 @@ namespace NowNet
         {
             var sb = new StringBuilder();
             sb.Append("HTTP/1.1 ").Append(code).Append(' ').Append(reason).Append("\r\n");
-            sb.Append("Server: SNCNow\r\nDate: ").Append(DateTime.UtcNow.ToString("r")).Append("\r\n");
+            sb.Append("Server: SyncPier\r\nDate: ").Append(DateTime.UtcNow.ToString("r")).Append("\r\n");
             if (len >= 0) sb.Append("Content-Length: ").Append(len).Append("\r\n");
             if (h != null) foreach (var kv in h) sb.Append(kv.Key).Append(": ").Append(kv.Value).Append("\r\n");
             sb.Append("\r\n");
@@ -274,7 +274,7 @@ namespace NowNet
             if (u == null)
             {
                 Thread.Sleep(r["Authorization"] != null ? 500 : 0);
-                Simple(401, "Authentication required", new Dictionary<string, string> { ["WWW-Authenticate"] = "Basic realm=\"SNCNow\", charset=\"UTF-8\"" });
+                Simple(401, "Authentication required", new Dictionary<string, string> { ["WWW-Authenticate"] = "Basic realm=\"SyncPier\", charset=\"UTF-8\"" });
                 return !Hub.IsBanned(Ip);
             }
             var fs = u.Fs();
@@ -554,12 +554,12 @@ namespace NowNet
             string H(string s) => WebUtility.HtmlEncode(s);
             var items = fs.List(vp).OrderBy(x => !x.IsDir).ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
             var sb = new StringBuilder();
-            sb.Append("<!doctype html><html><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>").Append(H(vp.Virtual)).Append(" - SNCNow</title><style>")
+            sb.Append("<!doctype html><html><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>").Append(H(vp.Virtual)).Append(" - SyncPier</title><style>")
               .Append(":root{color-scheme:light dark;--bg:#fff;--fg:#1d1d1f;--mu:#6e6e73;--ln:#e5e5ea;--ac:#2F7DF6}@media(prefers-color-scheme:dark){:root{--bg:#161618;--fg:#f2f2f7;--mu:#98989f;--ln:#2c2c2e}}")
               .Append("body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 'Segoe UI',system-ui,sans-serif}main{max-width:900px;margin:0 auto;padding:24px 16px}")
               .Append("h1{font-size:18px;font-weight:600;margin:0 0 4px;word-break:break-all}p{color:var(--mu);margin:0 0 16px}table{width:100%;border-collapse:collapse}td{padding:8px 6px;border-bottom:1px solid var(--ln)}")
               .Append("a{color:var(--fg);text-decoration:none}a:hover{color:var(--ac)}td.s,td.t{color:var(--mu);white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}.d{font-weight:600}</style></head><body><main>")
-              .Append("<h1>").Append(H(vp.Virtual)).Append("</h1><p>SNCNow · ").Append(H(u.Name)).Append(" · ").Append(items.Count).Append("</p><table>");
+              .Append("<h1>").Append(H(vp.Virtual)).Append("</h1><p>SyncPier · ").Append(H(u.Name)).Append(" · ").Append(items.Count).Append("</p><table>");
             if (!vp.IsRoot && !(vp.IsMountRoot && fs.Mounts.Count == 1)) sb.Append("<tr><td colspan=3><a class=d href='../'>..</a></td></tr>");
             foreach (var i in items)
             {

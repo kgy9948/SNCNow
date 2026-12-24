@@ -1,5 +1,21 @@
 # 변경 내역
 
+## 1.3.0 (2026-12-25) — 새 이름 SyncPier · New name: SyncPier
+- **SNCNow 의 이름이 SyncPier 로 바뀌었습니다.** 설정과 기록은 그대로 이어집니다. 옛 명령 `sncnow` 도 계속 쓸 수 있습니다
+- 아이콘 · 시작 애니메이션 · 강조 색을 새로 만들었습니다
+- **업데이트한 뒤 다시 켜기** (설정 › 업데이트): 업데이트가 끝나면 쓰던 상태로 다시 켤지 고릅니다 (PC · Android)
+- **열어 둔 포트 알리기**: 어떤 서버가 어떤 포트를 쓰는지 같은 PC 의 다른 앱(FireGuard)이 이름과 함께 보여 줄 수 있습니다
+- 관리자 확인 창을 보고 켜기 · 로그인하기 전에 켜기는 아직 여러 PC 에서 확인하지 못해 고르는 창에 (시험 중)이라고 적었습니다
+- 접속하던 기기 · 저장한 사이트 · 인증서는 그대로 쓰입니다. 방화벽을 허용해 두었다면 새 이름으로 한 번 더 물을 수 있습니다
+
+---
+- **SNCNow is now SyncPier.** Your settings and history carry over, and the old `sncnow` command keeps working
+- New icon, start animation and accent colour
+- **Reopen after an update** (Settings › Updates): choose whether the app comes back the way it was (PC and Android)
+- **Announces its open ports**: another app on the same PC (FireGuard) can show which server uses which port
+- Starting with the administrator prompt and starting before sign-in have not been tried on many PCs yet, so those choices are marked (testing)
+- Paired devices, saved sites and certificates keep working. If you had allowed the app in the firewall, it may ask once more under the new name
+
 ## 1.2.0 (2026-12-24)
 - **컴퓨터가 켜지면 바로** (설정 › 서버 맨 위 › Windows 와 함께 시작): 아무도 로그인하지 않아도 서버가 뒤에서 돕니다. 내 계정의 보통 권한으로 돌고, 암호를 저장하지 않습니다
 - **로그인하면 이어서 붙습니다**: 창은 서버를 또 켜지 않고 이미 도는 서버에 붙어 접속 · 활동을 그대로 보여 줍니다. 접속한 기기는 끊기지 않습니다. 뒤쪽 서버가 멈추면 창이 이어받습니다

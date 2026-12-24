@@ -118,7 +118,7 @@ class ServerTest {
         val p = Auth.parseParams(ch["www-authenticate"]!!.removePrefix("Digest "))
         val ha2 = Auth.md5hex("PROPFIND:/")
         val r = Auth.md5hex("${Auth.ha1("me", PW)}:${p["nonce"]}:00000001:xyz:auth:$ha2")
-        val auth = "Digest username=\"me\", realm=\"SNCNow\", nonce=\"${p["nonce"]}\", uri=\"/\", qop=auth, nc=00000001, cnonce=\"xyz\", response=\"$r\""
+        val auth = "Digest username=\"me\", realm=\"SyncPier\", nonce=\"${p["nonce"]}\", uri=\"/\", qop=auth, nc=00000001, cnonce=\"xyz\", response=\"$r\""
         assertEquals(207, req("PROPFIND", "/", headers = mapOf("Depth" to "0"), auth = auth).code)
     }
 

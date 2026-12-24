@@ -7,9 +7,9 @@ import java.io.File
 
 class UpdateTest {
     private val now = 1_800_000_000_000L
-    private fun rel(v: String, names: List<String> = listOf("SNCNow-$v-Setup.exe", "SNCNow-$v.apk"), digest: String? = null, pre: Boolean = false) =
+    private fun rel(v: String, names: List<String> = listOf("SyncPier-$v-Setup.exe", "SyncPier-$v.apk"), digest: String? = null, pre: Boolean = false) =
         """{"tag_name":"v$v","prerelease":$pre,"body":"notes $v","assets":[${names.joinToString(",") { """{"name":"$it","size":10,"browser_download_url":"https://x/$it"${if (digest != null) ",\"digest\":\"$digest\"" else ""}}""" }}]}"""
-    private fun site(age: Long, vararg r: String) = """{"generated":${(now - age) / 1000},"repos":{"SNCNow":[${r.joinToString(",")}]}}"""
+    private fun site(age: Long, vararg r: String) = """{"generated":${(now - age) / 1000},"repos":{"SyncPier":[${r.joinToString(",")}]}}"""
 
     @Test fun versions() {
         assertEquals("1.2.0", UpdateCore.versionOf("v1.2")); assertNull(UpdateCore.versionOf("latest"))
@@ -17,19 +17,19 @@ class UpdateTest {
     }
     @Test fun siteJson() {
         val r = UpdateCore.fromSite(site(60_000, rel("1.1.0"), rel("1.3.0", pre = true), rel("1.2.0")), now)!!
-        assertEquals("1.2.0", r.version); assertEquals("https://x/SNCNow-1.2.0.apk", r.url); assertEquals("", r.sha256)
+        assertEquals("1.2.0", r.version); assertEquals("https://x/SyncPier-1.2.0.apk", r.url); assertEquals("", r.sha256)
         assertNull("3시간이 지난 것은 믿지 않음", UpdateCore.fromSite(site(3 * 3600_000L + 5000, rel("1.2.0")), now))
         assertNull("이 앱이 없으면", UpdateCore.fromSite("""{"generated":${now / 1000},"repos":{}}""", now))
     }
     @Test fun assetAndDigest() {
         assertEquals("ab12", UpdateCore.release(JSONObject(rel("1.1.0", digest = "sha256:AB12")))!!.sha256)
-        assertNull("APK 가 없는 릴리스", UpdateCore.release(JSONObject(rel("1.1.0", listOf("SNCNow-1.1.0-Setup.exe")))))
-        assertNull("다른 버전의 APK", UpdateCore.release(JSONObject(rel("1.1.0", listOf("SNCNow-1.0.0.apk")))))
+        assertNull("APK 가 없는 릴리스", UpdateCore.release(JSONObject(rel("1.1.0", listOf("SyncPier-1.1.0-Setup.exe")))))
+        assertNull("다른 버전의 APK", UpdateCore.release(JSONObject(rel("1.1.0", listOf("SyncPier-1.0.0.apk")))))
     }
     @Test fun redirect() {
-        val r = UpdateCore.fromRedirect("https://github.com/kgy9948/SNCNow/releases/tag/v1.4.0", "https://github.com")!!
-        assertEquals("1.4.0", r.version); assertEquals("https://github.com/kgy9948/SNCNow/releases/download/v1.4.0/SNCNow-1.4.0.apk", r.url)
-        assertNull(UpdateCore.fromRedirect("https://github.com/kgy9948/SNCNow/releases", "https://github.com"))
+        val r = UpdateCore.fromRedirect("https://github.com/kgy9948/SyncPier/releases/tag/v1.4.0", "https://github.com")!!
+        assertEquals("1.4.0", r.version); assertEquals("https://github.com/kgy9948/SyncPier/releases/download/v1.4.0/SyncPier-1.4.0.apk", r.url)
+        assertNull(UpdateCore.fromRedirect("https://github.com/kgy9948/SyncPier/releases", "https://github.com"))
     }
     @Test fun notesByLanguage() {
         val b = "### 새 버전 · New\r\n- **하나** 더함\n\n---\n- **One** added, see [site](https://x)"

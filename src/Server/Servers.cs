@@ -16,7 +16,7 @@ namespace NowNet
         public static IEnumerable<IListener> All => new IListener[] { Ssh, Ftp, Dav, Now, Web };
         public static event Action Changed;
 
-        /// <summary>'SNCNow server serve': 스위치가 꺼져 있어도 이 프로세스에서는 켬</summary>
+        /// <summary>'SyncPier server serve': 스위치가 꺼져 있어도 이 프로세스에서는 켬</summary>
         public static bool Force;
         public static bool On => Roles.Server && (Force || Hub.Config.On);
 
@@ -60,6 +60,7 @@ namespace NowNet
                 LocalLink.Serving(Now.Running);
                 Discovery.Apply();
                 Labs.AwakeKick();
+                TellPorts();
             }
             Upnp.SyncAsync();
             Changed?.Invoke();
@@ -69,9 +70,25 @@ namespace NowNet
         public static void StopAll()
         {
             if (Background.Attached) { Changed?.Invoke(); return; }   // 켜 둔 것은 뒤쪽 서버의 것
-            lock (typeof(Servers)) { foreach (var l in All) if (l.Running) l.Stop(); Discovery.Stop(); LocalLink.Serving(false); }
+            lock (typeof(Servers)) { foreach (var l in All) if (l.Running) l.Stop(); Discovery.Stop(); LocalLink.Serving(false); PortFile.Remove("syncpier"); }
             try { Upnp.RemoveAll(); } catch (Exception ex) { Kit.Log("UPnP 닫기 실패: " + ex.Message); }   // 끝낼 때 공유기에 연 포트도 닫음
             Changed?.Invoke();
+        }
+
+        /// <summary>이 프로세스가 연 포트를 다른 앱에게 알림 (NowKit/PORTS.md). 열지 못한 것은 원하는 번호 그대로 적어 충돌로 보이게</summary>
+        static void TellPorts()
+        {
+            if (Net.LoopbackOnly) PortFile.UseFolder(System.IO.Path.Combine(Kit.DataDir, "ports"));   // 시험용
+            var a = new PortApp { Id = "syncpier", Name = "SyncPier", Version = Kit.Version, Stop = "server off" };
+            void Add(IListener l, string ko, string en, string key, bool web = false, bool tls = false)
+            {
+                if (!Want(l, out int port)) return;
+                a.Ports.Add(new PortInfo { Port = port, Purpose = ko, PurposeEn = en, SetPort = "server set " + key + " {port}", Scope = Net.LoopbackOnly || l == Now && !Hub.Config.Now ? "pc" : "lan", WebPath = web ? "/" : null, WebTitle = "SyncPier", Https = tls });
+            }
+            Add(Web, "웹에서 파일 보기", "Files in the browser", "web-port", true, Hub.Config.WebTls);
+            Add(Ssh, "SFTP · SCP 파일 서버", "SFTP / SCP file server", "sftp-port"); Add(Ftp, "FTP 파일 서버", "FTP file server", "ftp-port");
+            Add(Dav, "WebDAV 파일 서버", "WebDAV file server", "dav-port"); Add(Now, "SyncPier 기기 연결", "SyncPier devices", "now-port");
+            if (a.Ports.Count == 0) PortFile.Remove("syncpier"); else PortFile.Write(a);
         }
 
         public static int Sessions => Hub.Sessions.Count;

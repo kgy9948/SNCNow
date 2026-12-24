@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    SNCNow : 파일 서버(ServerNow) + 파일 전송(ClientNow) + CLI
+    SyncPier : 파일 서버(ServerNow) + 파일 전송(ClientNow) + CLI
     .NET Framework 4.8 (Windows 10/11 기본 내장) → 런타임 설치 없이 실행.  빌드: dotnet build -c Release
   -->
   <PropertyGroup>
@@ -9,16 +9,16 @@
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <AssemblyName>SNCNow</AssemblyName>
+    <AssemblyName>SyncPier</AssemblyName>
     <RootNamespace>SNCNow</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <PlatformTarget>AnyCPU</PlatformTarget>
     <Prefer32Bit>false</Prefer32Bit>
-    <Version>1.2.0</Version>
-    <Product>SNCNow</Product>
+    <Version>1.3.0</Version>
+    <Product>SyncPier</Product>
     <Company>NAMU.LABS</Company>
-    <AssemblyTitle>SNCNow</AssemblyTitle>
+    <AssemblyTitle>SyncPier</AssemblyTitle>
     <Description>File server and file transfer in one app</Description>
     <DebugType>none</DebugType>
     <SatelliteResourceLanguages>ko</SatelliteResourceLanguages>

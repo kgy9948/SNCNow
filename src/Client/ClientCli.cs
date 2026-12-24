@@ -19,7 +19,7 @@ namespace SNCNow
             {
                 Cli.Err(I18n.F("경고: {0} 의 서버 키가 바뀌었습니다! 중간에서 누군가 가로채고 있을 수도 있습니다.", host));
                 Cli.Err("  " + fp);
-                if (Console.IsInputRedirected) { Cli.Err(I18n.T("확인할 수 없어 연결을 멈춥니다. 맞다면 'SNCNow trust del' 로 지운 뒤 다시 하세요.")); return false; }
+                if (Console.IsInputRedirected) { Cli.Err(I18n.T("확인할 수 없어 연결을 멈춥니다. 맞다면 'SyncPier trust del' 로 지운 뒤 다시 하세요.")); return false; }
                 Console.Error.Write(I18n.T("그래도 계속하려면 'yes' 를 입력하세요") + ": ");
                 return (Console.ReadLine() ?? "").Trim().Equals("yes", StringComparison.OrdinalIgnoreCase);
             }
@@ -40,7 +40,7 @@ namespace SNCNow
             var t = a[0]; a.RemoveAt(0);
             var s = Sites.Find(t)?.Clone() ?? Site.Parse(t);
             if (par != null && int.TryParse(par, out var pn)) s.Parallel = Math.Max(1, Math.Min(16, pn));
-            var pw = pwOpt ?? s.Password ?? Environment.GetEnvironmentVariable("SNCNOW_PASSWORD") ?? Environment.GetEnvironmentVariable("CLIENTNOW_PASSWORD");
+            var pw = pwOpt ?? s.Password ?? Environment.GetEnvironmentVariable("SYNCPIER_PASSWORD") ?? Environment.GetEnvironmentVariable("SNCNOW_PASSWORD") ?? Environment.GetEnvironmentVariable("CLIENTNOW_PASSWORD");
             if (keyOpt != null) s.KeyFile = keyOpt;
             startPath = s.Path;
             if (pw == null && s.Proto == "sftp" && s.User.Length > 0 && SshKeys.Likely(s.KeyFile))
