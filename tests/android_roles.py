@@ -34,7 +34,7 @@ def until(f, t=15):
     return False
 def launch(): sh("monkey -p %s -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1" % PK); time.sleep(4.5)
 def install(apk, r=True): o = adb("install", *(["-r"] if r else []), apk).decode(); sh("pm grant %s android.permission.POST_NOTIFICATIONS; cmd locale set-app-locales %s --locales ko" % (PK, PK)); return "Success" in o
-def tabs(): L = dump(); h = max(b[3] for _, b in L); return [s for s, b in L if b[1] > h * .9]
+def tabs(): L = dump(); h = max(b[1] for _, b in L); return [s for s, b in L if abs(b[1] - h) < 6]
 def ftp():
     f = ftplib.FTP(); f.connect("127.0.0.1", PF, 6); f.login(USER, "12341234"); return f
 def up():
@@ -44,11 +44,12 @@ def svc(): return "ServerService" in sh("dumpsys activity services " + PK)
 def boot_off(): o = sh("dumpsys package " + PK); i = o.find("disabledComponents:"); return i >= 0 and "BootReceiver" in o[i:i + 400]
 def power(): L = dump(); b = next(b for s, b in L if s == "이 휴대폰의 서버"); sh("input tap %d %d" % (W * .86, b[3])); time.sleep(3)
 W, H = map(int, re.findall(r"(\d+)x(\d+)", sh("wm size"))[-1]); adb("forward", "tcp:%d" % PF, "tcp:2121"); sh("settings put global window_animation_scale 0; settings put global transition_animation_scale 0")
+def down(): [sh("input swipe %d %d %d %d 300; sleep .4" % (W // 2, H * .7, W // 2, H * .3)) for _ in range(3)]
 def prepare(apk):
     """1.0.0 을 새로 깔고 어두운 테마 · 계정을 정한 상태"""
     adb("uninstall", PK); ck("설치", install(apk, False)); launch(); tap("심플 다크"); tap("다음")
-    [sh("input swipe %d %d %d %d 300; sleep .4" % (W // 2, H * .75, W // 2, H * .3)) for _ in range(3)]
-    tap("새 비밀번호 (8자 이상)"); sh("input text 12341234"); sh("input keyevent 111"); time.sleep(.5); tap("비밀번호 확인"); sh("input text 12341234"); sh("input keyevent 111"); time.sleep(.5); tap("다음"); time.sleep(2); tap("닫기")
+    down()
+    tap("새 비밀번호 (8자 이상)"); sh("input text 12341234"); sh("input keyevent 61; sleep .5; input text 12341234; sleep .3; input keyevent 4"); time.sleep(.8); tap("다음"); time.sleep(2); tap("닫기")
 if "old" in parts:
     prepare(old); ck("1.0.0 홈", "이 휴대폰의 서버" in text(), text())
     ck("위에 새 버전 설치 (같은 서명)", install(new)); v = sh("dumpsys package %s | grep versionCode" % PK); ck("versionCode 2", "versionCode=2" in v, v); launch(); t = text()
@@ -65,7 +66,7 @@ if "cut" in parts:
     tap("클라이언트 기능"); ck("마지막 하나는 꺼지지 않고 한 줄로 알림", "둘 중 하나는 켜 두어야 합니다." in text(), text()); shot("settings-last"); tap("파일"); shot("client-files")
     tap("설정"); tap("서버 기능"); ck("다시 켜면 탭 넷 · 수신기 켜짐", tabs() == ["홈", "서버", "파일 전송", "설정"] and not boot_off(), tabs()); tap("홈"); power(); ck("계정 그대로 다시 켜짐", until(up))
 if "crash" in parts:
-    ck("시험용 앱을 위에 설치", install(e2e)); launch()
+    "old" in parts or prepare(old); ck("시험용 앱을 위에 설치", install(e2e)); launch()
     if not up(): power(); until(up)
     ck("서버 켜짐", up()); sh("am start -n %s/.E2eActivity --es crash CLIENT" % PK); time.sleep(12); ck("저장 직후 앱이 죽어도 서버가 되살아나지 않음", not up() and not svc()); launch(); ck("다시 열면 클라이언트만", tabs() == ["파일", "전송 목록", "설정"], tabs()); ck("부팅 수신기도 꺼짐", boot_off())
     tap("설정"); tap("서버 기능"); time.sleep(1)
@@ -81,9 +82,10 @@ if "busy" in parts:
                 ck("아직 켜져 있고 알림", "전송이 끝나면 클라이언트 기능을 끕니다." in t and "파일 전송" in tabs(), t); shot("wait"); ck("끝나면 꺼짐", until(lambda: tabs() == ["서버", "공유 폴더", "설정"], 60), tabs())
                 got = sh("find /sdcard/Android/data/%s/files/job -type f -exec sha256sum {} +" % PK); ck("받은 파일은 온전", hashlib.sha256(big).hexdigest() in got, got)
             else: ck("멈추고 바로 꺼짐", until(lambda: tabs() == ["서버", "공유 폴더", "설정"], 8), tabs()); ck("전송 서비스도 끝남", until(lambda: "TransferService" not in sh("dumpsys activity services " + PK), 10))
-            shot("server-only-settings"); tap("클라이언트 기능"); tap("파일 전송"); ck("저장한 사이트는 그대로", "느린 곳" in text(), text())
+            shot("server-only-settings"); tap("클라이언트 기능"); tap("파일 전송", last=True); ck("저장한 사이트는 그대로", "느린 곳" in text(), text())
     finally: s.kill()
 if "fresh" in parts:
+    sh("cmd uimode night no")
     adb("uninstall", PK); ck("새로 설치", install(new, False)); launch(); t = text(); ck("첫 단계: 세 가지, 고른 것 없음", all(x in t for x in ("무엇으로 쓸까요?", "클라이언트로 쓰기", "서버로 쓰기", "둘 다 쓰기", "1 / 8 단계")), t); shot("first-light"); tap("다음"); ck("고르지 않으면 넘어가지 않음", "하나를 고르거나" in text())
     tap("서버로 쓰기"); shot("first-picked"); tap("다음"); seen = ""
     for _ in range(9):

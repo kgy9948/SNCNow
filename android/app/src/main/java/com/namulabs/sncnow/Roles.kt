@@ -6,6 +6,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import androidx.compose.foundation.layout.*
@@ -36,6 +37,7 @@ object Roles {
         val saved = if (sp.contains("server")) Role.of(sp.getBoolean("server", true), sp.getBoolean("client", true)) else null
         if (saved != null) { now = saved; asking = sp.getBoolean("ask", false) }
         else { val (r, ask) = RoleCore.first(!AppPrefs.firstRun); save(r, ask) }
+        if (!server) runCatching { ctx.stopService(Intent(ctx, ServerService::class.java)) }   // 끄는 도중 죽었으면 시스템이 예약해 둔 서비스 되살리기도 취소
         components(ctx)
     }
 

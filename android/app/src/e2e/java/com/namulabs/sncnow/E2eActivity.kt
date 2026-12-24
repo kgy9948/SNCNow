@@ -20,7 +20,8 @@ class E2eActivity : Activity() {
         super.onCreate(savedInstanceState)
         val urls = (intent.getStringExtra("urls") ?: "").split(','); val pw = intent.getStringExtra("pw") ?: ""; val root = intent.getStringExtra("root") ?: ""
         // 쓸 기능 시험: --es crash SERVER|CLIENT = 저장만 하고 멈추기 전에 갑자기 죽음, --es job url = 느린 서버의 첫 폴더를 받기 시작
-        intent.getStringExtra("crash")?.let { Roles.save(Role.valueOf(it)); android.os.Process.killProcess(android.os.Process.myPid()) }
+        intent.getStringExtra("crash")?.let { if (Roles.now.name == it) { finish(); return }   // 시스템이 이 화면을 되살린 것
+            Roles.save(Role.valueOf(it)); android.os.Process.killProcess(android.os.Process.myPid()) }
         thread(isDaemon = true) { while (true) { Trust.pending?.let { Log.i("E2E", "TRUST ${it.host} ${it.fp}"); it.answer(true) }; Thread.sleep(100) } }
         intent.getStringExtra("job")?.let { j ->
             thread {
