@@ -91,7 +91,7 @@ namespace SNCNow
                     var k = key; var c = new TCard(null);
                     var b = new TButton(name, BtnKind.Normal) { AutoWidth = false, Width = T.Dpi(230), Height = T.Fh(40), AccessibleName = I18n.T(name) + ". " + I18n.T(what) };
                     b.Click += (s, e) => { sel = k; need.Visible = false; Paint(); };
-                    btns.Add(b); KitForm.Full(c, L.Row(b, L.Text(what, false, 420)));
+                    btns.Add(b); var tx = L.Text(what, false, 440); KitForm.Full(c, L.Row(b, tx)); tx.Margin = new Padding(T.Dpi(10), T.Fh(11), 0, 0);
                     f.Controls.Add(c);
                 }
                 f.Controls.Add(need); Paint();
@@ -114,14 +114,14 @@ namespace SNCNow
         // ③ 서버를 쓸지 · 언제 켤지
         static FirstRun.Step Power() => new FirstRun.Step
         {
-            When = () => Roles.Server, Title = "서버", Desc = "다른 기기가 이 PC 의 폴더에 접속하게 할지 정합니다. 파일을 보내고 받기만 한다면 켜지 않아도 됩니다.",
+            When = () => Roles.Server, Title = "서버", Desc = Roles.Client ? "다른 기기가 이 PC 의 폴더에 접속하게 할지 정합니다. 파일을 보내고 받기만 한다면 켜지 않아도 됩니다." : "서버를 지금 켤지, 로그온할 때도 저절로 켤지 정합니다.",
             Build = (w, f) =>
             {
                 var cfg = Hub.Config;
                 var c = w.Card(f, "서버");
                 var on = new TCheck(Roles.Client ? "이 PC 를 파일 서버로 쓰기" : "서버 켜기") { Checked = cfg.On || _picked };
                 KitForm.Full(c, on);
-                KitForm.Full(c, KitForm.Sub("켜면 다음 단계에서 사용자 · 폴더 · 포트를 정합니다. 언제든 '한눈에' 에서 켜고 끌 수 있습니다."));
+                KitForm.Full(c, KitForm.Sub(Roles.Client ? "켜면 다음 단계에서 사용자 · 폴더 · 포트를 정합니다. 언제든 '한눈에' 에서 켜고 끌 수 있습니다." : "켜면 다음 단계에서 사용자 · 폴더 · 포트를 정합니다. 언제든 '서버' 페이지에서 켜고 끌 수 있습니다."));
                 string am = Demo ? "off" : Sys.AutoMode;
                 var auto = new TCombo(380, Sys.AutoModes.Select(m => (object)I18n.T(Sys.AutoModeLabel(m))).ToArray()) { SelectedIndex = Math.Max(0, Array.IndexOf(Sys.AutoModes, am)) };
                 bool trayOn = Kit.GetBool("tray", true);

@@ -427,7 +427,7 @@ namespace SNCNow
             var cl = new TCheck("클라이언트 기능") { Checked = Roles.Client, Font = T.Cur.Bold };
             var one = L.Text("둘 중 하나는 켜 두어야 합니다.", false, 760); one.ForeColor = T.Cur.Danger; one.Visible = false;
             Label D(string s) { var d = Sub(s); d.Margin = new Padding(T.Dpi(26), 0, 0, T.Dpi(6)); return d; }
-            Full(c, sv); Full(c, D("다른 기기가 이 PC 의 폴더에 접속하게 합니다. 끄면 서버가 멈추고 로그온 자동 실행과 방화벽 허용도 치웁니다."));
+            Full(c, sv); Full(c, D("다른 기기가 이 PC 의 폴더에 접속하게 합니다. 끄면 서버가 멈추고 로그온 자동 실행과 방화벽 허용도 치웁니다. 'Windows 공유' 로 내준 폴더는 Windows 가 맡고 있어 그대로 공유됩니다."));
             Full(c, cl); Full(c, D("다른 서버 · NAS · PC 에 접속해 파일을 주고받습니다. 끄면 열린 연결을 끊습니다."));
             Full(c, one);
             bool busy = false;

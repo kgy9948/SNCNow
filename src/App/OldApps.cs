@@ -17,7 +17,7 @@ namespace SNCNow
 {
     public static class OldApps
     {
-        public static string DefaultDir(string app) => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "NAMU.LABS", app);
+        public static string DefaultDir(string app) => SimSys.On ? Path.Combine(SimSys.Get("old") + "\\none", "..", app) : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "NAMU.LABS", app);
         static object Json(string dir, string file) { try { var p = Path.Combine(dir ?? "", file); return File.Exists(p) ? MiniJson.Parse(File.ReadAllText(p, Encoding.UTF8)) : null; } catch { return null; } }
 
         /// <summary>포터블이면 exe 폴더를 골라도 알아듣게 (폴더 또는 그 안의 data)</summary>

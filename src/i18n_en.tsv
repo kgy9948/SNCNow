@@ -856,7 +856,7 @@ ClientNow 설정을 가져왔습니다. 쓰려면 설정 맨 위에서 '클라�
 서버 기능	Server features
 클라이언트 기능	Client features
 둘 중 하나는 켜 두어야 합니다.	At least one of the two has to stay on.
-다른 기기가 이 PC 의 폴더에 접속하게 합니다. 끄면 서버가 멈추고 로그온 자동 실행과 방화벽 허용도 치웁니다.	Lets other devices open folders on this PC. Turning it off stops the server and also removes the start at sign-in and the firewall rule.
+다른 기기가 이 PC 의 폴더에 접속하게 합니다. 끄면 서버가 멈추고 로그온 자동 실행과 방화벽 허용도 치웁니다. 'Windows 공유' 로 내준 폴더는 Windows 가 맡고 있어 그대로 공유됩니다.	Lets other devices open folders on this PC. Turning it off stops the server and also removes the start at sign-in and the firewall rule. Folders shared under Windows sharing are handled by Windows and stay shared.
 다른 서버 · NAS · PC 에 접속해 파일을 주고받습니다. 끄면 열린 연결을 끊습니다.	Connects to other servers, NAS and PCs to exchange files. Turning it off closes the open connections.
 지금 {0}개 기기가 접속해 있습니다. 서버 기능을 끄면 바로 끊깁니다.	Devices connected right now: {0}. Turning off the server features cuts them off immediately.
 끊고 끄기	Disconnect and turn off
@@ -892,3 +892,5 @@ ClientNow 설정을 가져왔습니다. 쓰려면 설정 맨 위에서 '클라�
 '파일' 페이지 위쪽에 주소를 넣어 접속하거나, 자주 쓰는 곳은 '사이트' 에 저장해 두세요.	Type an address at the top of the Files page to connect, or save places you use often under Sites.
 준비가 되면 '서버' 페이지에서 '서버 켜기' 를 누르세요.	When you are ready, press Turn server on on the Server page.
 다른 기기에서 '서버' 페이지의 주소로 접속하세요 (같은 네트워크의 SNCNow 는 자동으로 찾음).	Connect from other devices using the address on the Server page (SNCNow on the same network finds it automatically).
+서버를 지금 켤지, 로그온할 때도 저절로 켤지 정합니다.	Choose whether to turn the server on now, and whether it starts when you sign in.
+켜면 다음 단계에서 사용자 · 폴더 · 포트를 정합니다. 언제든 '서버' 페이지에서 켜고 끌 수 있습니다.	When on, the next steps set users, folders and ports. You can turn it on or off any time on the Server page.

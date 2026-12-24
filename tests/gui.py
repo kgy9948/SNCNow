@@ -7,12 +7,12 @@ u.SendMessageW.argtypes=[W.HWND,W.UINT,W.WPARAM,C.c_void_p]; u.PostMessageW.argt
 P=C.WINFUNCTYPE(W.BOOL,W.HWND,W.LPARAM)
 k=C.windll.kernel32
 u.CreateDesktopW.restype=C.c_void_p; u.SetThreadDesktop.argtypes=[C.c_void_p]; u.CreateDesktopW.argtypes=[W.LPCWSTR,C.c_void_p,C.c_void_p,W.DWORD,W.DWORD,C.c_void_p]
-DESK=u.CreateDesktopW('snctest',None,None,0,0x10000000,None); assert DESK and u.SetThreadDesktop(DESK)   # 사용자에게 보이지 않는 데스크톱
+DN='snctest%d'%os.getpid(); DESK=u.CreateDesktopW(DN,None,None,0,0x10000000,None); assert DESK and u.SetThreadDesktop(DESK)   # 사용자에게 보이지 않는 데스크톱
 class SI(C.Structure): _fields_=[('cb',W.DWORD),('a',W.LPWSTR),('desk',W.LPWSTR),('t',W.LPWSTR),('n',W.DWORD*7),('fl',W.DWORD),('sw',W.WORD),('c2',W.WORD),('r2',C.c_void_p),('h',C.c_void_p*3)]
 class PI(C.Structure): _fields_=[('hp',W.HANDLE),('ht',W.HANDLE),('pid',W.DWORD),('tid',W.DWORD)]
 class Pr:
     def __init__(s,exe,cwd,args=""):
-        si=SI(); si.cb=C.sizeof(SI); si.desk='snctest'; pi=PI()
+        si=SI(); si.cb=C.sizeof(SI); si.desk=DN; pi=PI()
         assert k.CreateProcessW(None,C.create_unicode_buffer('"'+exe+'" '+args),None,None,False,0,None,cwd,C.byref(si),C.byref(pi)); s.h=pi.hp; s.pid=pi.pid; s.returncode=None
     def wait(s,t):
         k.WaitForSingleObject(W.HANDLE(s.h),int(t*1000)); return s.poll()
