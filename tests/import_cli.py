@@ -48,7 +48,7 @@ c, o = run(N, "ls", "this-pc"); ck("서버가 꺼지면 '이 PC' 도 없음", c 
 for a in (["version"], ["help"], ["server", "help"], ["server", "status"], ["status"], ["server", "log", "-n", "5"], ["log"], ["links"], ["server", "links", "list"], ["lab", "list"], ["server", "lab", "list"], ["lab", "on", "awake"], ["lab", "off", "awake"], ["server", "upnp", "status"], ["fingerprint"], ["trust", "list"], ["server", "off"], ["server", "on"], ["user", "list"], ["mount", "add", "guest", work, "--name", "W"], ["mount", "del", "guest", "W"], ["user", "expire", "guest", "2030-01-31"], ["user", "disable", "guest"], ["set", "recycle", "off"], ["server", "set", "web", "on"], ["set", "admin-password", "admin-pass-1"], ["smb", "list"], ["nowlink", "status"], ["selftest"]):
     c, o = run(N, *a); ck("CLI " + " ".join(a), c == 0, o)
 c, o = run(N, "autostart", "status"); ck("CLI autostart status (꺼짐 = 1)", c == 1, o)
-c, o = run(N, "autostart", "on"); ck("CLI autostart on: 관리자 아니면 안내 (바꾸지 않음)", c == 1 and "관리자" in o, o)
+c, o = run(N, "autostart", "admin-quiet"); ck("CLI autostart admin-quiet: 이 앱에는 없음 (바꾸지 않음)", c == 2, o)
 c, o = run(N, "firewall", "status"); ck("CLI firewall status (없음 = 1)", c == 1, o)
 c, o = run(N, "server", "nope"); ck("모르는 명령 = 2", c == 2, o)
 print("실패", bad); sys.exit(bool(bad))

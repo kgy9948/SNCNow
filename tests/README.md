@@ -9,6 +9,7 @@ python tests/roundtrip.py  out work [옛 ServerNow 폴더] [옛 ClientNow 폴더
 python tests/import_cli.py out work <옛 ServerNow 폴더> <옛 ClientNow 폴더>     # 가져오기 · 명령줄 · 찾기
 python tests/flow.py       out work <옛 ServerNow 폴더> <옛 ClientNow 폴더>     # 창 조작 (처음 설정 · 닫기 · 포트 겹침)
 python tests/roles.py      out work <옛 ServerNow 폴더> <옛 ClientNow 폴더> [1.0.0 폴더]  # 쓸 기능: 명령줄 · 중간에 꺼짐 · 업데이트
+python tests/background.py out work                                         # 로그인 전에 켜진 서버와 창이 이어지는지
 python tests/roles_gui.py  out work                                         # 쓸 기능: 처음 설정 · 스위치 (실제 창)
 python tests/shots.py      out shots                                        # 예시 화면 (라이트 · 다크, 한 · 영)
 dotnet build tests/update -o upd -p:App=<out\SNCNow.exe 전체 경로>              # 업데이트 확인 (가짜 릴리스 JSON). upd 에 portable.txt 를 두고 updatetest.exe 실행

@@ -37,7 +37,7 @@ namespace NowNet
         /// <summary>(관리자 쪽) 명령을 하고 오류 글만 파일로 넘김</summary>
         public static int Serve(Func<int> cmd)
         {
-            SimSys.Elevated = SimSys.On;
+            SimSys.Elevated = SimSys.On; if (SimSys.On) AutoStart.SimElevate();
             var e = new StringWriter(); Console.SetError(e); Console.SetOut(TextWriter.Null);
             int c = cmd();
             try { File.WriteAllText(OutPath, e.ToString(), new UTF8Encoding(false)); } catch { }

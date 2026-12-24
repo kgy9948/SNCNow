@@ -122,14 +122,11 @@ namespace SNCNow
                 var on = new TCheck(Roles.Client ? "이 PC 를 파일 서버로 쓰기" : "서버 켜기") { Checked = cfg.On || _picked };
                 KitForm.Full(c, on);
                 KitForm.Full(c, KitForm.Sub(Roles.Client ? "켜면 다음 단계에서 사용자 · 폴더 · 포트를 정합니다. 언제든 '한눈에' 에서 켜고 끌 수 있습니다." : "켜면 다음 단계에서 사용자 · 폴더 · 포트를 정합니다. 언제든 '서버' 페이지에서 켜고 끌 수 있습니다."));
-                string am = Demo ? "off" : Sys.AutoMode;
-                var auto = new TCombo(380, Sys.AutoModes.Select(m => (object)I18n.T(Sys.AutoModeLabel(m))).ToArray()) { SelectedIndex = Math.Max(0, Array.IndexOf(Sys.AutoModes, am)) };
+                var auto = AutoStart.Card(w);   // 고르면 바로 정해짐 (필요할 때만 관리자 확인 한 번)
                 bool trayOn = Kit.GetBool("tray", true);
                 var tr = new TCheck("서버가 켜져 있으면 창을 닫아도 알림 영역에서 계속 실행") { Checked = trayOn };
                 var rc = w.Card(f, "실행");
-                KitForm.Row(rc, "로그온할 때", auto);
-                KitForm.Full(rc, KitForm.Sub("'조용히 실행' 은 작업 스케줄러로 UAC 창 없이 켭니다. 정할 때 한 번만 관리자 확인(UAC)을 받습니다."));
-                KitForm.Full(rc, tr);
+                KitForm.Full(rc, tr); f.Controls.Add(auto);
                 void En() { auto.Enabled = tr.Enabled = on.Checked; }
                 on.CheckedChanged += (s, e) => En(); En();
                 return () =>
@@ -143,12 +140,7 @@ namespace SNCNow
                         if (cfg.On && busy.Count > 0 && OldApps.Running) MainForm.AskOld(w, string.Join(", ", busy.Select(b => b.name + " " + b.port)));
                         Servers.Apply();
                     }
-                    var nm = Sys.AutoModes[auto.SelectedIndex];
-                    if (on.Checked && nm != am)
-                    {
-                        if (!Sys.SetAutoMode(nm, out var err)) { Dialogs.Error(w, I18n.T(err)); return false; }
-                        am = nm; Note(I18n.T("로그온할 때") + ": " + I18n.T(Sys.AutoModeLabel(nm)));
-                    }
+                    if (on.Checked) { var au = AutoStart.Read(); if (au.Mode != "off") Note(I18n.T("자동 실행") + ": " + AutoStart.Describe(au)); }
                     if (tr.Checked != trayOn) { Kit.Set("tray", tr.Checked); Note(I18n.T("알림 영역에서 계속 실행") + ": " + I18n.T(tr.Checked ? "켜짐" : "꺼짐")); }
                     MainForm.SyncTray();
                     return true;
@@ -261,7 +253,7 @@ namespace SNCNow
                     if (net) Note(I18n.T(cfg.LanOnly ? "같은 네트워크에서만 접속 허용" : "모든 네트워크에서 접속 허용") + (cfg.Discovery ? "" : " · " + I18n.T("찾기 꺼짐")));
                     var busy = OldApps.Busy(cfg);
                     if (busy.Count > 0 && OldApps.Running) MainForm.AskOld(w, string.Join(", ", busy.Select(b => b.name + " " + b.port)));
-                    var bad = Servers.All.Where(l => l.Error != null && !l.Running && (l != Servers.Now || cfg.Now)).Select(l => l.Name + ": " + I18n.T(l.Error)).ToList();
+                    var bad = Servers.All.Where(l => Servers.ErrorOf(l) != null && (l != Servers.Now || cfg.Now)).Select(l => l.Name + ": " + I18n.T(Servers.ErrorOf(l))).ToList();
                     if (bad.Count > 0) Dialogs.Error(w, string.Join("\n", bad));
                     return true;
                 };

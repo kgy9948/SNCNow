@@ -78,6 +78,7 @@ namespace SNCNow
             Instance.Listen(r => Ui(() => Cur?.OpenRequest(r)));
             Shown += (s, e) =>
             {
+                AutoStart.Check(this);
                 if (StartInTray) { StartInTray = false; BeginInvoke(new Action(ToTray)); return; }
                 Warn();
                 if (_note != null) { var n = _note; _note = null; Banner(n, ("닫기", () => Banner(null), false)); }
@@ -120,8 +121,8 @@ namespace SNCNow
         }
 
         // ═══════════ 서버 켜기 · 끄기 ═══════════
-        static bool ServerOn => !Roles.Server ? false : _demo ? Hub.Config.On : Hub.Config.On && Servers.All.Any(l => l.Running);
-        static bool Up(IListener l) => l == Servers.Now ? Servers.Now.Shared : l.Running;
+        static bool ServerOn => !Roles.Server ? false : _demo ? Hub.Config.On : Hub.Config.On && Servers.All.Any(Servers.IsUp);
+        static bool Up(IListener l) => Servers.IsUp(l);
 
         void SetServer(bool on)
         {
@@ -135,7 +136,7 @@ namespace SNCNow
         /// <summary>켜려는 포트를 다른 프로그램이 쓰고 있으면 쉬운 말로 알리고 고르게 함. 알렸으면 true</summary>
         bool CheckPorts(bool always = false)
         {
-            if (_demo || !Roles.Server || !Hub.Config.On) return false;
+            if (_demo || !Roles.Server || !Hub.Config.On || Background.Attached) return false;
             var busy = OldApps.Busy(Hub.Config); if (busy.Count == 0) { CheckFirewall(); return false; }
             string list = string.Join(", ", busy.Select(b => b.name + " " + b.port));
             if (!OldApps.Running)
@@ -222,7 +223,7 @@ namespace SNCNow
             {
                 m.Items[1].Visible = Roles.Client; m.Items[2].Visible = m.Items[3].Visible = Roles.Server;
                 m.Items[0].Text = I18n.T("열기"); m.Items[1].Text = I18n.T("파일 전송 열기");
-                m.Items[3].Text = I18n.T(Hub.Config.On ? "서버 끄기" : "서버 켜기"); m.Items[5].Text = I18n.T("끝내기");
+                m.Items[3].Text = I18n.T(Hub.Config.On ? "서버 끄기" : "서버 켜기"); m.Items[5].Text = I18n.T(Background.Attached ? "창만 끝내기 (서버는 계속 돎)" : "끝내기");
                 _tray.Text = TrayText();
             }
             m.Opening += (s, e) => Texts(); Texts();
@@ -279,7 +280,9 @@ namespace SNCNow
         /// <summary>관리자만 볼 수 있는 폴더를 공유할 때: 지금 창을 닫고 관리자 권한으로 다시 엶</summary>
         void RestartAsAdmin()
         {
-            if (_demo || !ConfirmTransfers()) return;
+            if (_demo) return;
+            if (Background.Attached) { Dialogs.Info(this, "지금 서버는 로그인하기 전에 켜진 것이라 창을 관리자 권한으로 열어도 보통 권한 그대로입니다. 관리자만 볼 수 있는 폴더를 공유하려면 설정 › Windows 와 함께 시작에서 다른 방식을 고르세요."); return; }
+            if (!ConfirmTransfers()) return;
             Instance.Release(); Servers.StopAll();
             if (Kit.RelaunchElevated("--page server")) { _exit = true; Close(); return; }
             Instance.First(""); Servers.Apply(); RefreshPage();
@@ -360,7 +363,7 @@ namespace SNCNow
             {
                 var c = Hub.Config;
                 var up = Servers.All.Where(l => _demo ? DemoUp(l) : Up(l)).Select(l => I18n.T(l.Name == "Web" ? "웹" : l.Name)).ToList();
-                var bad = _demo ? new List<string>() : Servers.All.Where(l => c.On && !l.Running && l.Error != null && (l != Servers.Now || c.Now)).Select(l => l.Name).ToList();
+                var bad = _demo ? new List<string>() : Servers.All.Where(l => c.On && !Servers.IsUp(l) && Servers.ErrorOf(l) != null && (l != Servers.Now || c.Now)).Select(l => l.Name).ToList();
                 st.Text = !c.On ? I18n.T("꺼짐") : up.Count > 0 ? "● " + I18n.T("켜짐") + " — " + string.Join(" · ", up) + (bad.Count > 0 ? "   " + I18n.F("({0} 은(는) 시작 못 함)", string.Join(", ", bad)) : "") : bad.Count > 0 ? I18n.F("시작 못 함 — {0}. '서버 자세히' 에서 이유를 볼 수 있습니다.", string.Join(", ", bad)) : I18n.T("켠 프로토콜이 없습니다");
                 st.ForeColor = c.On && up.Count > 0 ? T.Cur.Accent : bad.Count > 0 ? T.Cur.Danger : T.Cur.SubText;
                 var ss = Hub.Sessions.Values.Where(x => !x.Aux).OrderBy(x => x.Id).ToList();
@@ -456,7 +459,7 @@ namespace SNCNow
             if (Roles.Server && !server)
             {
                 var on = Hub.Sessions.Values.Where(x => !x.Aux).ToList();
-                bool elsewhere = LocalLink.Up && !Servers.All.Any(l => l.Running);
+                bool elsewhere = LocalLink.Up && !Background.Attached && !Servers.All.Any(l => l.Running);
                 if (on.Count > 0 && !Dialogs.Confirm(owner, I18n.F("지금 {0}개 기기가 접속해 있습니다. 서버 기능을 끄면 바로 끊깁니다.", on.Select(x => x.Remote.Split(':')[0] + x.User).Distinct().Count()), "끊고 끄기", "취소", true, I18n.T("서버 기능 끄기"))) return false;
                 if (elsewhere && !Dialogs.Confirm(owner, "명령줄(server serve)로 켠 서버가 돌고 있습니다. 서버 기능을 끄면 그 서버도 멈춥니다.", "끄기", "취소", true, I18n.T("서버 기능 끄기"))) return false;
             }
@@ -590,9 +593,10 @@ namespace SNCNow
         // ═══════════ 화면 예시 ═══════════
         public override IEnumerable<KeyValuePair<string, Action>> DevDialogs(string page)
         {
+            if (page == "settings") yield return new KeyValuePair<string, Action>("autostart", () => AutoStart.Edit(this, AutoStart.Demo ?? new AutoState()));
             if (page == "users") yield return new KeyValuePair<string, Action>("edit", () => EditUser(Hub.Config.Users[1]));
             if (page == "sites") yield return new KeyValuePair<string, Action>("edit", () => EditSite(Sites.All[2].Clone(), false));
         }
-        public static void Demo() { _demo = true; DemoServer(); DemoFiles(); }
+        public static void Demo() { _demo = true; AutoStart.Demo = new AutoState { Mode = "boot", Visible = true, Copy = true }; DemoServer(); DemoFiles(); }
     }
 }

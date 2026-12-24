@@ -1,5 +1,5 @@
 """쓸 기능 고르기 · 끄고 켜기를 실제 창으로 (보이지 않는 데스크톱 · 127.0.0.1 · 가짜 Windows).  python tests/roles_gui.py <SNCNow 폴더> <작업 폴더> [1,2,3,4,5]"""
-import atexit, ftplib, json, os, shutil, socket, subprocess, sys, time
+import atexit, ftplib, json, os, re, shutil, socket, subprocess, sys, time
 sys.stdout.reconfigure(encoding="utf-8"); os.environ["SNCNOW_BIND"] = "127.0.0.1"; os.environ["SNCNOW_PASSWORD"] = ""
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 new, work = (os.path.abspath(x) for x in sys.argv[1:3]); parts = (sys.argv[3] if len(sys.argv) > 3 else "1,2,3,4,5").split(","); os.makedirs(work, exist_ok=True)
@@ -8,8 +8,20 @@ from gui import App, u
 bad = 0
 def ck(n, ok, i=""):
     global bad; bad += not ok; print(("OK   " if ok else "FAIL ") + n + ("" if ok else "  " + str(i)[:500]), flush=True)
-def sim(**k): json.dump(k, open(simf, "w", encoding="utf-8"))
-def win(): return json.load(open(simf, encoding="utf-8"))
+def _legacy(exe): return '<?xml version="1.0" encoding="UTF-16"?><Task xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task"><Triggers><LogonTrigger/></Triggers><Principals><Principal><RunLevel>HighestAvailable</RunLevel></Principal></Principals><Settings/><Actions><Exec><Command>"%s"</Command><Arguments>--tray</Arguments></Exec></Actions></Task>' % exe
+def _auto(f): return os.path.splitext(f)[0] + ".auto.json"
+def sim_put(f, k):   # task · run 은 자동 실행 흉내 파일로 (1.1.0 이 만들던 모양), 나머지는 그대로
+    a = {}; t, r = k.pop("task", ""), k.pop("run", "")
+    if t: a["task:NAMU.LABS\\SNCNow"] = t if t.startswith("<?xml") else _legacy(t)
+    if r: a["run:SNCNow"] = r if r.startswith('"') else '"%s" --tray' % r
+    json.dump(k, open(f, "w", encoding="utf-8")); json.dump(a, open(_auto(f), "w", encoding="utf-8"))
+def sim_get(f, raw=False):   # raw = 다시 넣을 수 있는 그대로
+    w = json.load(open(f, encoding="utf-8")); a = json.load(open(_auto(f), encoding="utf-8")) if os.path.exists(_auto(f)) else {}; t, r = a.get("task:NAMU.LABS\\SNCNow", ""), a.get("run:SNCNow", "")
+    if raw: return dict(w, task=t, run=r)
+    m = re.search(r"<Command>(.*?)</Command>", t); return dict({"firewall": ""}, **dict(w, task=m.group(1).strip('"') if m else "", run=r.split('"')[1] if r else "", runcmd=r, xml=t))
+def sim(**k): sim_put(simf, k)
+def win(): return sim_get(simf)
+def raw(): return sim_get(simf, True)
 def run(exe, *a): p = subprocess.run([exe, *a], capture_output=True, timeout=60, stdin=subprocess.DEVNULL); return p.returncode, (p.stdout + p.stderr).decode("utf-8", "replace")
 def fresh(n, role=None, lang="ko", theme="light", **st):
     d = os.path.join(work, n); shutil.rmtree(d, True); shutil.copytree(new, d, ignore=shutil.ignore_patterns("data")); os.makedirs(d + "/data"); open(d + "/portable.txt", "w").close()
@@ -54,7 +66,7 @@ if "1" in parts:
     for _ in range(8):
         if "시작하기" in text(a): break
         nxt(a, "건너뛰기"); seen.append(wz(a))
-    s = "\n".join(seen); ck("서버 단계는 나오지 않음", "내 PC 쪽 시작 폴더" in s and not any(k in s for k in ("로그온할 때", "프로토콜", "보이는 폴더", "UPnP")), s); shot(a, "end-client")
+    s = "\n".join(seen); ck("서버 단계는 나오지 않음", "내 PC 쪽 시작 폴더" in s and not any(k in s for k in ("바꾸기…", "프로토콜", "보이는 폴더", "UPnP")), s); shot(a, "end-client")
     a.btn("시작하기"); ck("창이 파일 화면으로 바로 열림", until(lambda: len(a.tops()) == 1 and "보기: 두 창 (커맨더)" in text(a)), text(a)); shot(a, "client-files")
     r = role(x); ck("저장: 클라이언트만", not r["server"] and r["client"] and not r["ask"], r)
     req(x, "page:server"); ck("서버 페이지는 열리지 않음", "보기: 두 창 (커맨더)" in text(a))
@@ -65,7 +77,7 @@ if "1" in parts:
     a.close(a.tops()[0]); a.p.wait(8); a.p.poll() is None and a.p.kill()
 if "2" in parts:
     # 서버로 시작 (평소와 다른 포트)
-    x, a = wizard("g2", dict(sftpPort=44310, ftpPort=44311, davPort=44312, nowPort=44313, webPort=44314, discovery=False), theme="dark"); shot(a, "first-ko-dark"); a.btn("서버로 쓰기"); nxt(a); nxt(a, "건너뛰기"); t = text(a); ck("서버 단계 (켜기)", "서버 켜기" in t and "로그온할 때" in t, t)
+    x, a = wizard("g2", dict(sftpPort=44310, ftpPort=44311, davPort=44312, nowPort=44313, webPort=44314, discovery=False), theme="dark"); shot(a, "first-ko-dark"); a.btn("서버로 쓰기"); nxt(a); nxt(a, "건너뛰기"); t = text(a); ck("서버 단계 (켜기)", "서버 켜기" in t and "바꾸기…" in t, t)
     shot(a, "power-server"); nxt(a); ck("골라 둔 대로 서버가 켜지고 폴더 단계로", until(lambda: up(44310) and "보이는 폴더" in text(a)), text(a)); s = ""
     for _ in range(8):
         if "시작하기" in text(a): break
@@ -88,12 +100,12 @@ if "3" in parts:
     a = start(x); ck("업데이트한 사용자: 묻지 않고 둘 다", len(a.tops()) == 1 and until(lambda: "서버 자세히" in text(a) and up(44410)), text(a))
     k = ftplib.FTP(); k.connect("127.0.0.1", 44411, 8); k.login("me", "pass-123"); time.sleep(.5)
     req(x, "page:settings"); shot(a, "settings-both"); a.click(a.find("서버 기능"), 12); ck("접속한 기기가 있으면 물음", until(lambda: "지금 1개 기기가 접속해 있습니다" in text(a)), text(a)); shot(a, "ask-connected")
-    a.btn("취소"); ck("취소하면 그대로", role(x)["server"] and up(44410)); s = win(); s["uac"] = "deny"; sim(**s)
+    a.btn("취소"); ck("취소하면 그대로", role(x)["server"] and up(44410)); s = raw(); s["uac"] = "deny"; sim(**s)
     a.click(a.find("서버 기능"), 12); a.btn("끊고 끄기"); ck("관리자 확인을 취소해도 서버는 멈추고 알림", until(lambda: not up(44410) and "다시 물어봅니다" in text(a)), text(a)); shot(a, "uac-denied")
     r = role(x); ck("남은 일을 기억", not r["server"] and r["cleanup"] and win()["task"] == x, r); ck("자동 실행으로 켜져도 창 · 서버 없음", App(x, os.path.dirname(x), "--tray").p.wait(10) == 0 and not up(44410))
-    a.close(a.tops()[0]); time.sleep(1.5); ck("클라이언트만이면 닫을 때 끝남", a.p.wait(8) is not None); s = win(); s["uac"] = "ok"; sim(**s)
+    a.close(a.tops()[0]); time.sleep(1.5); ck("클라이언트만이면 닫을 때 끝남", a.p.wait(8) is not None); s = raw(); s["uac"] = "ok"; sim(**s)
     a = start(x); ck("다음에 열면 남은 것을 알림", until(lambda: "규칙이 남아 있습니다" in text(a)), text(a)); shot(a, "leftover"); a.btn("치우기"); ck("치우기 → 정리됨", until(lambda: win()["task"] == "" and win()["firewall"] == "" and not role(x)["cleanup"]), win())
-    req(x, "page:settings"); a.click(a.find("서버 기능"), 12); ck("다시 켜면 서버 · 자동 실행 · 방화벽이 전처럼", until(lambda: up(44410) and win()["task"] == x and win()["firewall"] == x, 20), (win(), role(x))); ck("사용자도 그대로", run(x, "ls", "this-pc")[0] == 0)
+    req(x, "page:settings"); a.click(a.find("서버 기능"), 12); ck("다시 켜면 서버 · 자동 실행 · 방화벽이 전처럼", until(lambda: up(44410) and win()["run"] == x and win()["firewall"] == x, 20), (win(), role(x))); ck("사용자도 그대로", run(x, "ls", "this-pc")[0] == 0)
     run(x, "role", "client", "-y"); ck("명령줄에서 꺼도 열린 창이 따라감", until(lambda: not up(44410) and "FTP 패시브 포트 범위" not in text(a) and "서버 기능" in text(a)), text(a)); k.close(); a.p.kill()
 if "4" in parts:
     # 전송 중에 클라이언트 끄기: 느린 서버(따로 켠 것)에 올리는 동안

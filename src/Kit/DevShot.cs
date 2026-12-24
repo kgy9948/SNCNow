@@ -69,10 +69,19 @@ namespace NowKit
             var r = Frame(f);
             using (var bmp = new Bitmap(r.Width, r.Height))
             {
+                // NOWKIT_SHOT_PRINT: 보이지 않는 데스크톱에서 돌릴 때 (화면 복사가 안 되므로 창에게 그려 달라고 함)
+                if (Environment.GetEnvironmentVariable("NOWKIT_SHOT_PRINT") != null)
+                    using (var full = new Bitmap(f.Width, f.Height))
+                    {
+                        using (var g = Graphics.FromImage(full)) { var dc = g.GetHdc(); PrintWindow(f.Handle, dc, 2); g.ReleaseHdc(dc); }
+                        using (var g = Graphics.FromImage(bmp)) g.DrawImage(full, f.Left - r.Left, f.Top - r.Top);
+                    }
+                else
                 using (var g = Graphics.FromImage(bmp)) g.CopyFromScreen(r.Location, Point.Empty, r.Size);
                 bmp.Save(path, ImageFormat.Png);
             }
         }
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool PrintWindow(IntPtr h, IntPtr dc, int flags);
         // Windows 10 · 11 의 보이지 않는 크기 조절 테두리(그림자 영역)를 빼고 실제 창 테두리만
         [System.Runtime.InteropServices.DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out RECT r, int size);
         struct RECT { public int L, T, R, B; }

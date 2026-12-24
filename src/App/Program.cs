@@ -19,16 +19,18 @@ namespace SNCNow
         [STAThread]
         static int Main(string[] args)
         {
+            SimSys.Begin();
             Kit.Meta = new AppMeta
             {
                 Name = "SNCNow", Repo = "kgy9948/SNCNow", Brand = Color.FromArgb(0x2F, 0x7B, 0xD0),
                 DescKo = "파일 서버와 파일 전송을 한 앱에서", DescEn = "File server and file transfer in one app",
                 UpdateKo = "설치하는 동안 서버가 잠깐 멈추고 접속한 기기의 전송이 끊깁니다. 내가 보내고 받는 파일이 있으면 모두 끝난 뒤에 설치합니다. 사용자 · 공유 폴더 · 저장한 사이트는 그대로입니다.",
                 UpdateEn = "The server pauses briefly while this installs, and devices connected to it are cut off. If you are sending or receiving files, it waits until they finish. Users, shared folders and saved sites are kept.",
-                NeedsAdmin = false, ExtraThemes = true, Cli = true,
+                NeedsAdmin = false, ExtraThemes = true, Cli = true, Auto = Sys.Auto,
             };
             Transport.Log = Kit.Log;
             if (Updater.HandleApplyUpdate(args)) return 0;
+            if (AutoStart.Handle(args, out int ac)) return ac;
             Roles.Load(!(args.Length > 0 && (args[0] == "--admin" || args[0] == "--unregister" || args[0].StartsWith("--shot") || args[0] == "version" || args[0] == "help")));
             RoleTexts();
             string a0 = args.Length > 0 ? args[0] : "";
@@ -40,32 +42,37 @@ namespace SNCNow
             if (a0 == "--help" || a0 == "-h" || a0 == "/?") return CliMain(new[] { "help" });
             if (a0.Length > 0 && !a0.StartsWith("--") && !IsUrl(a0)) return CliMain(args);
 
-            bool tray = args.Contains("--tray");
+            var auto = AutoStart.Begin(args);
+            if (auto?.Boot == true) return Background.Run();   // 로그인하기 전: 화면 없이 서버만
+            bool old = auto == null && args.Contains("--tray"), tray = old || auto != null && !auto.Window;
             // 서버 기능을 껐는데 자동 실행이 남아 있었으면 (끄는 도중 꺼졌거나 관리자 확인을 취소한 경우): 치울 수 있으면 치우고 조용히 끝
-            if (tray && !Roles.Server) { Roles.Finish(false, out _); return 0; }
+            if ((old || auto != null) && !Roles.Server) { Roles.Finish(false, out _); return 0; }
             // 로그온 자동 실행(알림 방식): UAC 를 취소하면 오류 창 없이 조용히 끝
-            if (tray && !Sys.Elevated) { Kit.RelaunchElevated(string.Join(" ", args)); return 0; }
+            if (old && !Sys.Elevated) { Kit.RelaunchElevated(string.Join(" ", args)); return 0; }
+            if (auto != null && AutoStart.Gate(args, auto, false)) return 0;
+            if (auto == null && !old) AutoStart.Handover();   // 로그인 전에 도는 복사본보다 새 버전을 열었으면 그것도 새 버전으로
             string url = args.FirstOrDefault(IsUrl);
             int pi = Array.IndexOf(args, "--page"); string page = pi >= 0 && pi + 1 < args.Length ? args[pi + 1] : null;
             if (args.Contains("--first-run")) Kit.Set(FirstRun.DoneKey, false);   // 처음 설정 다시 (시험 · 지원용)
             if (!Instance.First(url != null ? "url:" + url : page != null ? "page:" + page : tray ? "tray" : "")) return 0;
             Hub.Config = ServerConfig.Load(); Sites.Load();
             try { if (Roles.Server && Hub.Config.On) Sys.EnsureFirewall(); } catch (Exception ex) { Kit.Log("방화벽 규칙 실패: " + ex.Message); }
+            Background.Follow();   // 로그인 전에 켜진 서버가 있으면 거기에 붙음 (두 번 켜지 않음)
             Servers.Apply();
             MainForm.StartInTray = tray; MainForm.StartUrl = url; MainForm.StartPage = page;
             Kit.RunGui(() => new MainForm());
-            Servers.StopAll();
-            return 0;
+            Background.Unfollow(); Servers.StopAll();
+            return Kit.ExitCode;
         }
 
         /// <summary>제거할 때: 자동 실행 · 방화벽 규칙 · 실험실이 바꾼 Windows 설정 · 공유기에 연 포트를 원래대로 (설정 · 사이트 · 사용자는 data 에 남김)</summary>
         static void Unregister()
         {
-            try { if (Sys.AutoMode == "uac") Sys.SetAutoMode("off", out _); } catch { }
+            AutoStart.RemoveRun();
             // 작업 스케줄러 · 방화벽 · 시스템 값은 관리자 권한이 필요 → 있으면 올려서 다시 (끝날 때까지 기다림)
-            if (!Kit.IsAdmin && (Sys.TaskExists || Sys.FirewallRuleExists() || NowLabs.SysBackup.Any)) { Kit.RelaunchElevated("--unregister", true); return; }
+            if (!Sys.Elevated && (AutoStart.NeedsAdminToRemove || Sys.FirewallRuleExists() || NowLabs.SysBackup.Any)) { Admin.Run("unregister", out _); return; }
             try { if (NowLabs.SysBackup.Any) foreach (var e in Labs.RevertAll()) Kit.Log("제거: 실험실 되돌리기 실패 — " + e); } catch { }
-            try { if (Sys.TaskExists) Sys.SetAutoStart(false, out _); } catch { }
+            AutoStart.RemoveAll();
             try { Sys.RemoveFirewall(); } catch { }
             try { Upnp.RemoveAll(); } catch { }
         }
@@ -151,6 +158,7 @@ namespace SNCNow
                     case "import": return ImportCmd(a);
                     case "role": case "roles": return RoleCmd(a);
                     case "role-system": return !Sys.Elevated && !Cli.NeedAdmin() ? 1 : Roles.RunSystem(a.Count > 0 && a[0] == "on", a.Contains("--task"), a.Contains("--firewall")) ? 0 : 1;
+                    case "unregister" when _admin: Unregister(); return 0;
                     case "stop-old": return !Cli.NeedAdmin() ? 1 : OldApps.StopNow(Cli.Flag(a, "--no-autostart"));
                     case "network-private": if (!Cli.NeedAdmin()) return 1; if (Sys.SetPrivate(out var pe)) return 0; Cli.Err(pe); return 1;
                     case "version": Cli.Out("SNCNow " + Kit.Version); return 0;
@@ -299,7 +307,7 @@ namespace SNCNow
             H("server links [list] | del <id> | clear", "웹 공유 링크");
             H("server upnp status | scan | on | off | ports sftp,now,web,dav", "UPnP 로 공유기 포트 열기 (인터넷에 노출, 기본 꺼짐)");
             H("server smb list | add <name> <path> [--user U] [--write] | del <name>", "Windows 파일 공유 (관리자)");
-            H("server autostart quiet|uac|off|status", "로그온할 때 자동 실행: quiet = 조용히 (작업 스케줄러, 관리자), uac = UAC 창으로 확인");
+            H("server " + AutoStart.CliHelp, "Windows 와 함께 켜기: normal = 로그인하면 조용히, admin-uac = 관리자 확인 창을 보고, boot = 로그인하기 전에 서버만 (정할 때 한 번 확인)");
             H("server firewall status | on | off", "Windows 방화벽 허용 (관리자)");
             H("server nowlink pair [--user U] | unpair | status", "이 PC 에 따로 설치한 ClientNow 를 비밀번호 없이 연결");
             H("server fingerprint | log [-n 50] | selftest", "지문 · 최근 활동 · 암호 구현 점검");

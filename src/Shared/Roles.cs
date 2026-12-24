@@ -18,7 +18,7 @@ namespace NowNet
             public bool Server = true, Client = true;
             /// <summary>처음 켰을 때 무엇으로 쓸지 물어볼 차례 (1.1.0 부터 새로 설치한 PC)</summary>
             public bool Ask;
-            /// <summary>서버를 끌 때 치운 자동 실행 방식 (task · uac · "") 과 방화벽 규칙 — 다시 켤 때 되돌림</summary>
+            /// <summary>서버를 끌 때 치운 자동 실행 방식 (Sys.MyAuto, 1.1.0 은 task · uac) 과 방화벽 규칙 — 다시 켤 때 되돌림</summary>
             public string Auto = ""; public bool Fw;
             /// <summary>서버는 껐지만 아직 치우지 못한 것이 있을 수 있음</summary>
             public bool Cleanup;
@@ -44,7 +44,7 @@ namespace NowNet
                 var o = MiniJson.Parse(File.ReadAllText(p, Encoding.UTF8));
                 if (MiniJson.Obj(o) == null || MiniJson.Get(o, "server") == null || MiniJson.Get(o, "client") == null) return null;
                 var s = new State { Server = MiniJson.Bool(o, true, "server"), Client = MiniJson.Bool(o, true, "client"), Ask = MiniJson.Bool(o, false, "ask"), Auto = MiniJson.Str(o, "autostart") ?? "", Fw = MiniJson.Bool(o, false, "firewall"), Cleanup = MiniJson.Bool(o, false, "cleanup") };
-                if (s.Auto != "task" && s.Auto != "uac") s.Auto = "";
+                if (Sys.ParseAuto(s.Auto) == null) s.Auto = "";
                 return s.Server || s.Client ? s : null;
             }
             catch { return null; }
@@ -95,7 +95,7 @@ namespace NowNet
                 var s = new State { Server = server, Client = client, Auto = _s.Auto, Fw = _s.Fw, Cleanup = _s.Cleanup && !server };
                 if (off)
                 {
-                    var auto = Sys.MyAutoMode; if (auto != "off") s.Auto = auto;   // 읽기만. 아직 되돌리지 못한 것이 있으면 그 기억을 지킴
+                    var auto = Sys.MyAuto; if (auto != "") s.Auto = auto;   // 읽기만. 아직 되돌리지 못한 것이 있으면 그 기억을 지킴
                     s.Fw |= Sys.MyFirewall; s.Cleanup = true;
                 }
                 _s = s; Save();
@@ -117,7 +117,7 @@ namespace NowNet
                 if (!server)
                 {
                     Upnp.RemoveAll();   // 갑자기 꺼졌을 때 공유기에 남은 것 (기록이 없으면 아무것도 안 함)
-                    Sys.SetRun(false);
+                    AutoStart.RemoveRun();
                     task = Sys.MyTask; fw = Sys.MyFirewall;
                     if (task || fw)
                     {
@@ -128,8 +128,9 @@ namespace NowNet
                     lock (L) { if (_s.Server) return false; _s.Cleanup = false; Save(); }
                     return true;
                 }
-                if (auto == "uac") Sys.SetRun(true);
-                task = auto == "task" && !Sys.MyTask; fw = _s.Fw && !Sys.MyFirewall;
+                bool boot = Sys.ParseAuto(auto)?[0] == "boot";
+                if (auto != "" && !boot && !Sys.SetAuto(auto, out err)) return false;
+                task = boot && !Sys.MyTask; fw = _s.Fw && !Sys.MyFirewall;
                 if (task || fw)
                 {
                     if (Sys.Elevated) RunSystem(true, task, fw);
@@ -148,7 +149,7 @@ namespace NowNet
         public static bool RunSystem(bool on, bool task, bool fw)
         {
             bool ok = true;
-            if (task) { ok = Sys.SetTask(on, out var e); if (!ok) Console.Error.WriteLine(e); }
+            if (task) { string e = null; ok = on ? Sys.SetAuto(_s.Auto, out e) : AutoStart.Set("off", 0, false, false, false, out e) == AutoStart.Ok; if (!ok) Console.Error.WriteLine(e); }
             if (fw) { if (on) Sys.EnsureFirewall(); else Sys.RemoveMyFirewall(); }
             return ok;
         }
@@ -157,7 +158,7 @@ namespace NowNet
         public static List<string> Left()
         {
             var r = new List<string>(); if (!Pending) return r;
-            if (_s.Server ? _s.Auto == "task" && !Sys.MyTask : Sys.MyAutoMode != "off") r.Add("autostart");
+            if (_s.Server ? _s.Auto != "" && Sys.MyAuto == "" : Sys.MyAuto != "") r.Add("autostart");
             if (_s.Server ? _s.Fw && !Sys.MyFirewall : Sys.MyFirewall) r.Add("firewall");
             return r;
         }
@@ -173,6 +174,8 @@ namespace NowNet
     {
         static readonly string FilePath = Environment.GetEnvironmentVariable("SNCNOW_SIM");
         public static bool On => !string.IsNullOrEmpty(FilePath);
+        /// <summary>자동 실행(작업 · Run 값)의 가짜는 옆 파일에. Main 의 첫머리에서 부름</summary>
+        public static void Begin() { if (On && string.IsNullOrEmpty(Environment.GetEnvironmentVariable("NOWKIT_AUTOSTART_SIM"))) Environment.SetEnvironmentVariable("NOWKIT_AUTOSTART_SIM", Path.ChangeExtension(Path.GetFullPath(FilePath), ".auto.json")); }
         /// <summary>가짜 관리자 확인을 거쳐 다시 불린 쪽</summary>
         public static bool Elevated;
         static Dictionary<string, object> Load() { try { return MiniJson.Obj(MiniJson.Parse(File.ReadAllText(FilePath, Encoding.UTF8))) ?? new Dictionary<string, object>(); } catch { return new Dictionary<string, object>(); } }
@@ -185,10 +188,10 @@ namespace NowNet
         public static int Run(string file, string args, out string o)
         {
             o = ""; Set("calls", Get("calls") + file + " " + args + "\n");
-            string k = file.StartsWith("schtasks") ? "task" : "firewall", exe = Sys.GuiExe;
+            string k = "firewall", exe = Sys.GuiExe;
             bool make = args.StartsWith("/Create") || args.Contains(" add rule "), del = args.StartsWith("/Delete") || args.Contains(" delete rule ");
             if ((make || del) && !Elevated) { o = "Access is denied."; return 1; }
-            if (make) { Set(k, exe); return 0; }
+            if (make) { if (args.Contains("\"" + exe + "\"") || Get(k).Length == 0) Set(k, exe); return 0; }
             if (Get(k).Length == 0) return 1;
             if (del) { Set(k, ""); return 0; }
             o = "<Command>" + Get(k) + "</Command>"; return 0;

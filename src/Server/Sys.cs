@@ -12,7 +12,6 @@ namespace NowNet
 {
     public static class Sys
     {
-        const string Task = "NAMU.LABS\\SNCNow";
         public const string Rule = "SNCNow";
         /// <summary>창이 있는 exe (터미널에서는 콘솔용 사본 SNCNow.com 이 돌고 있을 수 있음)</summary>
         public static string GuiExe
@@ -20,17 +19,31 @@ namespace NowNet
             get { var e = Path.ChangeExtension(Kit.ExePath, ".exe"); return File.Exists(e) ? e : Kit.ExePath; }
         }
 
-        // ───── 자동 실행 ─────
-        //   task = 조용히: 작업 스케줄러 (가장 높은 권한, 로그온 20초 뒤) — UAC 창 없음
-        //   uac  = 알림: HKCU Run → 로그온할 때 UAC 창으로 관리자 권한 요청 (취소하면 조용히 끝)
-        const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run", RunName = "SNCNow";
-        public static readonly string[] AutoModes = { "off", "task", "uac" };
-        public static string AutoModeLabel(string m) => m == "task" ? "조용히 실행 — 서비스처럼, UAC 창 없음 (권장)" : m == "uac" ? "알림 — 로그온할 때 UAC 창으로 확인" : "자동으로 실행하지 않음";
-        public static bool TaskExists => Ext("schtasks.exe", "/Query /TN \"" + Task + "\"", out _, 15000) == 0;
-        static bool RunExists { get { if (SimSys.On) return SimSys.Get("run").Length > 0; try { using (var k = Registry.CurrentUser.OpenSubKey(RunKey)) return k?.GetValue(RunName) is string s && s.IndexOf(GuiExe, StringComparison.OrdinalIgnoreCase) >= 0; } catch { return false; } } }
-        public static string AutoMode => TaskExists ? "task" : RunExists ? "uac" : "off";
-        public static bool AutoStart => AutoMode != "off";
-        public static bool SetAutoStart(bool on, out string err) => SetAutoMode(on ? "task" : "off", out err);
+        // ───── 자동 실행 (방식 · 작업 · Run 값은 NowKit 의 AutoStart 가 맡음) ─────
+        /// <summary>서버는 네트워크에서 접속을 받고 설정 파일도 일반 프로그램이 고칠 수 있으므로, 관리자 권한으로 저절로 켜는 방식은 넣지 않음</summary>
+        public static readonly AutoStartSpec Auto = new AutoStartSpec
+        {
+            Modes = new[] { "normal", "admin-uac", "boot" }, OldTask = "normal", BootLimited = true, OldRun = a => a.Contains("--tray") ? "admin-uac" : "normal",
+            Notes =
+            {
+                ["normal"] = "확인 창 없이 조용히 켭니다. 서버 · 파일 전송이 모두 됩니다.", ["admin-uac"] = "관리자만 볼 수 있는 폴더를 공유할 때만 필요합니다. 취소하면 켜지지 않습니다.",
+                ["boot"] = "아무도 로그인하지 않아도 서버가 내 계정의 보통 권한으로 돕니다. 로그인하면 창이 그 서버에 이어서 붙습니다. 네트워크 드라이브에 있는 폴더는 로그인한 뒤에만 열립니다.",
+            },
+            NoAdmin = "네트워크에서 접속을 받는 서버라서, 관리자 권한으로 조용히 켜는 방식은 일부러 넣지 않았습니다.",
+            Installed = target => { if (FirewallRuleExists()) { Kit.Set("fw.done", null); EnsureFirewall(); } },
+        };
+        public static bool AutoStart => NowKit.AutoStart.Read().Mode != "off";
+        /// <summary>이 설치본의 자동 실행 중 치울 때 관리자 확인이 필요한 것이 있나</summary>
+        public static bool MyTask { get { var s = NowKit.AutoStart.Read(); return s.Task && NowKit.AutoStart.IsMine(); } }
+        /// <summary>이 설치본의 자동 실행을 한 줄로 적은 것 ("방식;기다림;창;아이콘"). 없으면 ""</summary>
+        public static string MyAuto { get { var s = NowKit.AutoStart.Read(); return s.Mode == "off" || !NowKit.AutoStart.IsMine() ? "" : (Auto.Modes.Contains(s.Mode) && s.Problem != "old" ? s.Mode : Auto.OldTask) + ";" + s.Delay + ";" + (s.Window ? 1 : 0) + ";" + (s.Visible || s.Mode != "boot" ? 1 : 0); } }
+        /// <summary>적어 둔 것을 읽음 (1.1.0 의 task · uac 도). 모르는 글이면 null</summary>
+        public static string[] ParseAuto(string a)
+        {
+            a = a == "task" ? "normal;0;0;1" : a == "uac" ? "admin-uac;0;0;1" : a; var p = (a ?? "").Split(';');
+            return p.Length == 4 && Auto.Modes.Contains(p[0]) && int.TryParse(p[1], out int d) && d >= 0 && d <= 300 ? p : null;
+        }
+        public static bool SetAuto(string a, out string err) { var p = ParseAuto(a); if (p == null) { err = null; return true; } return NowKit.AutoStart.Set(p[0], int.Parse(p[1]), p[2] == "1", p[3] == "1", true, out err) == NowKit.AutoStart.Ok; }
 
         /// <summary>작업 스케줄러 · 방화벽 명령은 모두 여기로 (시험에서는 가짜 Windows 로)</summary>
         static int Ext(string file, string args, out string o, int ms) => SimSys.On ? SimSys.Run(file, args, out o) : Kit.Run(file, args, out o, ms);
@@ -44,45 +57,14 @@ namespace NowNet
             string A(string x) => System.Text.RegularExpressions.Regex.Replace(x ?? "", @"[^\x21-\x7E]+", "").ToLowerInvariant();
             return A((output ?? "").Replace("&amp;", "&")).Contains(A(exe));
         }
-        public static bool MyTask => Ext("schtasks.exe", "/Query /TN \"" + Task + "\" /XML", out var o, 15000) == 0 && Mentions(o, GuiExe);
         public static bool MyFirewall => Ext("netsh.exe", "advfirewall firewall show rule name=\"" + Rule + "\" verbose", out var o, 15000) == 0 && Mentions(o, GuiExe);
-        public static string MyAutoMode => MyTask ? "task" : RunExists ? "uac" : "off";
-        public static void RemoveMyFirewall() { Ext("netsh.exe", "advfirewall firewall delete rule name=\"" + Rule + "\" program=\"" + GuiExe + "\"", out _, 15000); Kit.Set("fw.done", null); }
-        /// <summary>로그온할 때 UAC 창으로 확인하는 자동 실행 (HKCU, 관리자 권한 필요 없음)</summary>
-        public static void SetRun(bool on)
-        {
-            if (on == RunExists) return;
-            if (SimSys.On) { SimSys.Set("run", on ? GuiExe : ""); return; }
-            using (var k = Registry.CurrentUser.CreateSubKey(RunKey)) if (on) k.SetValue(RunName, "\"" + GuiExe + "\" --tray"); else k.DeleteValue(RunName, false);
-        }
-        public static bool SetTask(bool on, out string err)
-        {
-            int c = on ? Ext("schtasks.exe", "/Create /F /TN \"" + Task + "\" /SC ONLOGON /RL HIGHEST /DELAY 0000:20 /TR \"\\\"" + GuiExe + "\\\" --tray\"", out var o, 20000)
-                : Ext("schtasks.exe", "/Delete /F /TN \"" + Task + "\"", out o, 20000);
-            err = c == 0 ? null : (o ?? "").Trim();
-            return c == 0;
-        }
-
-        /// <summary>자동 실행 방식 바꾸기. 작업 스케줄러는 관리자 권한 필요 (ServerNow 창 · 관리자 터미널)</summary>
-        public static bool SetAutoMode(string mode, out string err)
-        {
-            err = null;
-            // 창은 보통 권한으로 돌므로 작업 스케줄러를 만들고 지울 때만 관리자 확인(UAC)을 받음
-            if (!Elevated && (mode == "task" || TaskExists)) return Admin.Run("autostart " + (mode == "task" ? "quiet" : mode), out err);
-            try
-            {
-                if (SimSys.On) SimSys.Set("run", mode == "uac" ? GuiExe : "");
-                else using (var k = Registry.CurrentUser.CreateSubKey(RunKey))
-                    if (mode == "uac") k.SetValue(RunName, "\"" + GuiExe + "\" --tray"); else k.DeleteValue(RunName, false);
-            }
-            catch (Exception ex) { err = ex.Message; return false; }
-            bool want = mode == "task";
-            return want == TaskExists || SetTask(want, out err);
-        }
-
+        public static void RemoveMyFirewall() { Ext("netsh.exe", "advfirewall firewall delete rule name=\"" + Rule + "\" program=\"" + GuiExe + "\"", out _, 15000); if (HasCopy) Ext("netsh.exe", "advfirewall firewall delete rule name=\"" + Rule + "\" program=\"" + Protected.CopyExe + "\"", out _, 15000); Kit.Set("fw.done", null); }
+        /// <summary>로그인 전에 도는 보호된 복사본이 따로 있음 → 방화벽도 두 exe 를 함께 허용</summary>
+        static bool HasCopy => File.Exists(Protected.CopyExe);
+        static string MainExe => Protected.IsCopy ? Protected.CopySource ?? GuiExe : GuiExe;
         // ───── 방화벽: 이 exe 의 들어오는 연결 허용 (개인 · 도메인 네트워크, 로컬만이 아니면 공용도) ─────
         static string FwProfile => Hub.Config.LanOnly ? "private,domain" : "any";
-        static string FwKey => GuiExe + "|" + FwProfile;
+        static string FwKey => MainExe + "|" + FwProfile + (HasCopy ? "|copy" : "");
         /// <summary>지금 설정에 맞는 방화벽 규칙이 있음 (관리자 권한 없이 확인)</summary>
         public static bool FirewallOk => Kit.Get("fw.done", "") == FwKey && FirewallRuleExists();
         public static bool AllowFirewall(out string err)
@@ -100,9 +82,13 @@ namespace NowNet
             var key = FwKey;
             if (Kit.Get("fw.done", "") == key && Ext("netsh.exe", "advfirewall firewall show rule name=\"" + Rule + "\"", out _, 15000) == 0) return;
             Ext("netsh.exe", "advfirewall firewall delete rule name=\"" + Rule + "\"", out _, 15000);
-            int c1 = Ext("netsh.exe", "advfirewall firewall add rule name=\"" + Rule + "\" dir=in action=allow protocol=TCP program=\"" + GuiExe + "\" enable=yes profile=" + profile, out _, 15000);
-            int c2 = Ext("netsh.exe", "advfirewall firewall add rule name=\"" + Rule + "\" dir=in action=allow protocol=UDP localport=" + NowProto.DiscoveryPort + " program=\"" + GuiExe + "\" enable=yes profile=" + profile, out _, 15000);
-            if (c1 == 0 && c2 == 0) Kit.Set("fw.done", key);
+            bool ok = true;
+            foreach (var exe in HasCopy && !Protected.Same(MainExe, Protected.CopyExe) ? new[] { MainExe, Protected.CopyExe } : new[] { MainExe })
+            {
+                ok &= Ext("netsh.exe", "advfirewall firewall add rule name=\"" + Rule + "\" dir=in action=allow protocol=TCP program=\"" + exe + "\" enable=yes profile=" + profile, out _, 15000) == 0;
+                ok &= Ext("netsh.exe", "advfirewall firewall add rule name=\"" + Rule + "\" dir=in action=allow protocol=UDP localport=" + NowProto.DiscoveryPort + " program=\"" + exe + "\" enable=yes profile=" + profile, out _, 15000) == 0;
+            }
+            if (ok) Kit.Set("fw.done", key);
         }
         public static void RemoveFirewall() => Ext("netsh.exe", "advfirewall firewall delete rule name=\"" + Rule + "\"", out _, 15000);
         public static bool FirewallRuleExists() => Ext("netsh.exe", "advfirewall firewall show rule name=\"" + Rule + "\"", out _, 15000) == 0;

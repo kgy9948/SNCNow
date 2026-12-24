@@ -31,9 +31,18 @@ namespace NowNet
             port = c.NowPort; return true;   // 꺼 두었으면 이 PC 안에서만 (LocalOnly)
         }
 
+        static readonly Dictionary<string, string> _lastErr = new Dictionary<string, string>();
+        /// <summary>켜야 하는데 아직 못 켠 것이 있음</summary>
+        internal static bool Missing => All.Any(l => Want(l, out _) && !l.Running);
+        internal static void Notify() => Changed?.Invoke();
+        /// <summary>화면에 보일 상태: 뒤에서 도는 서버에 붙어 있으면 그쪽 것</summary>
+        public static bool IsUp(IListener l) => Background.Attached ? Background.IsUp(l.Name) : l == Now ? Now.Shared : l.Running;
+        public static string ErrorOf(IListener l) => Background.Attached ? Background.Error(l.Name) : l.Running ? null : l.Error;
+
         /// <summary>설정과 다른 것만 켜거나 끄거나 다시 켬</summary>
         public static void Apply()
         {
+            if (Background.Attached) { Changed?.Invoke(); return; }   // 뒤에서 도는 서버가 server.json 을 보고 스스로 바꿈
             lock (typeof(Servers))
             {
                 Throttle.ApplyProcess();
@@ -44,8 +53,8 @@ namespace NowNet
                     if (want && !l.Running)
                     {
                         bool quiet = l == Now && !Hub.Config.Now;
-                        if (l == Now ? Now.Start(port, quiet) : l.Start(port)) { if (!quiet) Hub.Event(l.Name, "", "", "시작 (포트 " + port + ")"); }
-                        else if (!quiet) Hub.Event(l.Name, "", "", "시작 실패: " + l.Error);
+                        if (l == Now ? Now.Start(port, quiet) : l.Start(port)) { _lastErr.Remove(l.Name); if (!quiet) Hub.Event(l.Name, "", "", "시작 (포트 " + port + ")"); }
+                        else if (!quiet && (!_lastErr.TryGetValue(l.Name, out var le) || le != l.Error)) { _lastErr[l.Name] = l.Error; Hub.Event(l.Name, "", "", "시작 실패: " + l.Error); }   // 다시 해 보는 동안 같은 글을 되풀이하지 않음
                     }
                 }
                 LocalLink.Serving(Now.Running);
@@ -59,6 +68,7 @@ namespace NowNet
 
         public static void StopAll()
         {
+            if (Background.Attached) { Changed?.Invoke(); return; }   // 켜 둔 것은 뒤쪽 서버의 것
             lock (typeof(Servers)) { foreach (var l in All) if (l.Running) l.Stop(); Discovery.Stop(); LocalLink.Serving(false); }
             try { Upnp.RemoveAll(); } catch (Exception ex) { Kit.Log("UPnP 닫기 실패: " + ex.Message); }   // 끝낼 때 공유기에 연 포트도 닫음
             Changed?.Invoke();

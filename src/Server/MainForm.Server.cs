@@ -117,8 +117,8 @@ namespace SNCNow
                     bool run = Up(l) && want || (_demo && want && Hub.Config.On);
                     int n = Hub.Sessions.Values.Count(x => x.Proto == l.Name || (l == Servers.Ssh && x.Proto == "SCP"));
                     lb.Text = run ? I18n.F("실행 중 · 포트 {0}", port) + (n > 0 ? " · " + I18n.F("접속 {0}개", n) : "")
-                        : want && Hub.Config.On && l.Error != null ? I18n.T("시작 못 함") + ": " + I18n.T(l.Error) : want ? I18n.F("서버를 켜면 포트 {0} 에서 받음", port) : I18n.T("꺼짐");
-                    lb.ForeColor = run ? T.Cur.Accent : want && Hub.Config.On && l.Error != null ? T.Cur.Danger : T.Cur.SubText;
+                        : want && Hub.Config.On && Servers.ErrorOf(l) != null ? I18n.T("시작 못 함") + ": " + I18n.T(Servers.ErrorOf(l)) : want ? I18n.F("서버를 켜면 포트 {0} 에서 받음", port) : I18n.T("꺼짐");
+                    lb.ForeColor = run ? T.Cur.Accent : want && Hub.Config.On && Servers.ErrorOf(l) != null ? T.Cur.Danger : T.Cur.SubText;
                 }
                 // 주소
                 var c = Hub.Config;
@@ -590,6 +590,7 @@ namespace SNCNow
 
         void BuildServerSettings(FlowLayoutPanel f)
         {
+            f.Controls.Add(AutoStart.Card(this));
             var c = Hub.Config;
             var pc = new TCard("포트", "바꾸면 그 서버만 다시 시작합니다");
             TNumber N(int v, int min = 1, int max = 65535) => new TNumber(min, max, T.Dpi(96)) { Value = v };
@@ -605,7 +606,7 @@ namespace SNCNow
                 if (p2.Value < p1.Value) { Dialogs.Error(this, "패시브 포트 범위가 잘못됐습니다."); return; }
                 c.SftpPort = ports[0]; c.FtpPort = ports[1]; c.DavPort = ports[2]; c.NowPort = ports[3]; c.WebPort = ports[4]; c.PasvMin = (int)p1.Value; c.PasvMax = (int)p2.Value;
                 c.Save(); Servers.Apply();
-                var bad = Servers.All.Where(l => l.Error != null && l.Running == false).Select(l => l.Name + ": " + I18n.T(l.Error)).ToList();
+                var bad = Servers.All.Where(l => !Background.Attached && l.Error != null && l.Running == false).Select(l => l.Name + ": " + I18n.T(l.Error)).ToList();
                 if (bad.Count > 0) Dialogs.Error(this, string.Join("\n", bad)); else Banner(I18n.T("적용했습니다."), ("닫기", () => Banner(null), false));
             };
             Full(pc, apply);
@@ -672,20 +673,12 @@ namespace SNCNow
             f.Controls.Add(sc);
 
             var rc = new TCard("실행");
-            string am = _demo ? "task" : Sys.AutoMode;
-            var auto = new TCombo(340, Sys.AutoModes.Select(m => (object)I18n.T(Sys.AutoModeLabel(m))).ToArray()) { SelectedIndex = Math.Max(0, Array.IndexOf(Sys.AutoModes, am)) };
-            auto.SelectedIndexChanged += (s, e) =>
-            {
-                if (_demo) return;
-                if (!Sys.SetAutoMode(Sys.AutoModes[auto.SelectedIndex], out var err)) { Dialogs.Error(this, err); auto.SelectedIndex = Math.Max(0, Array.IndexOf(Sys.AutoModes, Sys.AutoMode)); }
-            };
             var tr = new TCheck("서버가 켜져 있으면 창을 닫아도 알림 영역에서 계속 실행") { Checked = TrayOn };
             tr.CheckedChanged += (s, e) => { Kit.Set("tray", tr.Checked); SyncTray(); };
             var disc = new TCheck("같은 네트워크의 다른 기기가 이 서버를 찾을 수 있게") { Checked = c.Discovery };
             disc.CheckedChanged += (s, e) => { c.Discovery = disc.Checked; c.Save(); Servers.Apply(); };
             var nm = new TInput(260); nm.Box.Text = c.ServerName;
             nm.Box.Leave += (s, e) => { if (nm.Box.Text.Trim().Length > 0 && nm.Box.Text.Trim() != c.ServerName) { c.ServerName = nm.Box.Text.Trim(); c.Save(); } };
-            Row(rc, "로그온할 때", auto);
             var tr2 = new TCheck("서버가 꺼져 있어도 닫으면 알림 영역에 남기") { Checked = TrayAlways };
             tr2.CheckedChanged += (s, e) => { Kit.Set("tray.always", tr2.Checked); SyncTray(); };
             Full(rc, tr); Full(rc, tr2); Full(rc, disc);

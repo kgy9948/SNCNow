@@ -895,3 +895,11 @@ ClientNow 설정을 가져왔습니다. 쓰려면 설정 맨 위에서 '클라�
 다른 기기에서 '서버' 페이지의 주소로 접속하세요 (같은 네트워크의 SNCNow 는 자동으로 찾음).	Connect from other devices using the address on the Server page (SNCNow on the same network finds it automatically).
 서버를 지금 켤지, 로그온할 때도 저절로 켤지 정합니다.	Choose whether to turn the server on now, and whether it starts when you sign in.
 켜면 다음 단계에서 사용자 · 폴더 · 포트를 정합니다. 언제든 '서버' 페이지에서 켜고 끌 수 있습니다.	When on, the next steps set users, folders and ports. You can turn it on or off any time on the Server page.
+확인 창 없이 조용히 켭니다. 서버 · 파일 전송이 모두 됩니다.	Starts silently without a prompt. The server and file transfer both work.
+관리자만 볼 수 있는 폴더를 공유할 때만 필요합니다. 취소하면 켜지지 않습니다.	Only needed to share folders that only administrators can open. If you cancel, it does not start.
+아무도 로그인하지 않아도 서버가 내 계정의 보통 권한으로 돕니다. 로그인하면 창이 그 서버에 이어서 붙습니다. 네트워크 드라이브에 있는 폴더는 로그인한 뒤에만 열립니다.	The server runs with your account's normal rights even if nobody signs in. When you sign in, the window attaches to it. Folders on network drives only open after you sign in.
+네트워크에서 접속을 받는 서버라서, 관리자 권한으로 조용히 켜는 방식은 일부러 넣지 않았습니다.	Because this is a server that takes connections from the network, there is deliberately no way to start it silently with administrator rights.
+창만 끝내기 (서버는 계속 돎)	Quit the window only (the server keeps running)
+지금 서버는 로그인하기 전에 켜진 것이라 창을 관리자 권한으로 열어도 보통 권한 그대로입니다. 관리자만 볼 수 있는 폴더를 공유하려면 설정 › Windows 와 함께 시작에서 다른 방식을 고르세요.	The server was started before sign-in and keeps normal rights even if this window runs as administrator. To share folders only administrators can open, choose another way in Settings › Start with Windows.
+로그인하기 전에 켜진 서버가 이미 뒤에서 돌고 있습니다. 끄려면: sncnow server off  (다시 켜려면 server on)	The server started before sign-in is already running in the background. To stop it: sncnow server off  (server on starts it again)
+Windows 와 함께 켜기: normal = 로그인하면 조용히, admin-uac = 관리자 확인 창을 보고, boot = 로그인하기 전에 서버만 (정할 때 한 번 확인)	Start with Windows: normal = silently at sign-in, admin-uac = after the administrator prompt, boot = only the server, before sign-in (asks once when you set it)

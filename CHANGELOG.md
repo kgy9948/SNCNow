@@ -1,5 +1,25 @@
 # 변경 내역
 
+## 1.2.0 (2026-12-24)
+- **컴퓨터가 켜지면 바로** (설정 › 서버 맨 위 › Windows 와 함께 시작): 아무도 로그인하지 않아도 서버가 뒤에서 돕니다. 내 계정의 보통 권한으로 돌고, 암호를 저장하지 않습니다
+- **로그인하면 이어서 붙습니다**: 창은 서버를 또 켜지 않고 이미 도는 서버에 붙어 접속 · 활동을 그대로 보여 줍니다. 접속한 기기는 끊기지 않습니다. 뒤쪽 서버가 멈추면 창이 이어받습니다
+- **로그인하면 켜기**: 확인 창 없이 조용히(보통 권한) 또는 켤 때마다 관리자 확인 창. 0 – 300초 기다렸다가 켤 수 있습니다
+- **더 안전하게**: 네트워크에서 접속을 받는 서버라서, 예전의 '조용히 실행'(관리자 권한)은 없앴습니다. 쓰고 있었다면 보통 권한으로 조용히 켜는 것으로 묻지 않고 바뀝니다. 관리자만 볼 수 있는 폴더를 공유했다면 '켤 때마다 관리자 확인 창' 을 고르세요
+- 로그인 전에 켜지는 파일은 다른 프로그램이 바꿀 수 없는 곳에 있어야만 등록됩니다. 아니면 Program Files 아래 관리자만 쓸 수 있는 폴더에 복사본을 둡니다 (방화벽 허용도 함께 맞춥니다)
+- 업데이트로 받은 파일이 릴리스에 적힌 SHA-256 과 다르면 지우고 설치하지 않습니다
+- 명령줄 `sncnow server autostart status | off | normal | admin-uac | boot` (`--delay`, `--window`, `--protected-copy`, `--json`). 예전의 quiet · uac 도 됩니다
+- 네트워크 드라이브의 폴더는 로그인한 뒤에만 열립니다. Android 앱은 바뀌지 않았습니다
+
+---
+- **As soon as the computer starts** (Settings › Server › Start with Windows): the server runs in the background even if nobody signs in, with the normal rights of your account and without storing your password
+- **The window attaches when you sign in**: it does not start a second server but shows the connections and activity of the running one. Connected devices are not cut off. If the background server stops, the window takes over
+- **When you sign in**: silently with normal rights, or after the administrator prompt every time, optionally after 0 – 300 seconds
+- **Safer**: because this server takes connections from the network, the old "Run quietly" with administrator rights is gone. If you used it, it changes to a silent start with normal rights without asking. If you share folders only administrators can open, choose the prompt instead
+- What starts before sign-in is only registered if other programs cannot change it. Otherwise a copy is kept in an administrator-only folder under Program Files (the firewall rule covers it too)
+- A downloaded update that does not match the SHA-256 of the release is deleted, not installed
+- Command line: `sncnow server autostart status | off | normal | admin-uac | boot` (`--delay`, `--window`, `--protected-copy`, `--json`). The old quiet and uac still work
+- Folders on network drives only open after you sign in. The Android app is unchanged
+
 ## 1.1.0 (2026-12-24)
 - **처음 켤 때 무엇으로 쓸지 고릅니다** (PC · Android): 클라이언트로 쓰기 · 서버로 쓰기 · 둘 다. 이어지는 단계도 고른 쪽 것만 나옵니다. 고르지 않고 건너뛰면 둘 다 쓰고, 서버는 켜지지 않습니다
 - **설정 맨 위에 스위치 두 개**: '서버 기능' 과 '클라이언트 기능' 을 언제든 끄고 켭니다. 하나만 쓰면 메뉴도 그쪽 화면만 남고 바로 그 화면으로 열립니다. 둘 중 하나는 켜 두어야 합니다

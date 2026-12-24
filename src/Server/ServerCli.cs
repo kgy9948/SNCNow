@@ -15,6 +15,7 @@ namespace SNCNow
     {
         static int Serve(List<string> a)
         {
+            if (Background.Up) { Cli.Err("로그인하기 전에 켜진 서버가 이미 뒤에서 돌고 있습니다. 끄려면: sncnow server off  (다시 켜려면 server on)"); return 1; }
             if (Hub.Config.Users.Count == 0) Cli.Out(I18n.T("사용자가 없습니다. 먼저 'SNCNow server user add <이름> --path <폴더>' 로 만드세요."));
             Hub.Logged += e => { if (!Cli.Quiet) Console.WriteLine($"{e.At:HH:mm:ss}  {e.Proto,-9} {e.User,-10} {e.Remote,-15} {I18n.T(e.Text)}"); };
             Servers.Force = true;   // 창의 서버 스위치와 상관없이 이 창에서는 켬
@@ -61,7 +62,7 @@ namespace SNCNow
             {
                 Cli.JsonOut(MiniJson.O("on", c.On, "running", LocalLink.Up, "name", c.ServerName, "sftp", c.Sftp, "sftpPort", (double)c.SftpPort, "ftp", c.Ftp, "ftpPort", (double)c.FtpPort, "dav", c.Dav, "davPort", (double)c.DavPort,
                     "now", c.Now, "nowPort", (double)c.NowPort, "lanOnly", c.LanOnly, "addresses", Net.LocalIPs().Cast<object>().ToList(), "users", c.Users.Select(u => (object)u.Name).ToList(),
-                    "autostart", Sys.AutoStart));
+                    "autostart", Sys.AutoStart, "background", Background.Up));
                 return 0;
             }
             Cli.Out(I18n.T("서버") + ": " + OnOff(c.On) + (LocalLink.Up ? " · " + I18n.T("실행 중") : c.On ? " · " + I18n.T("SNCNow 를 열면 켜집니다") : ""));
@@ -352,23 +353,7 @@ namespace SNCNow
             Cli.Err(I18n.F("알 수 없는 명령: {0}", sub)); return 2;
         }
 
-        static int AutoCmd(List<string> a)
-        {
-            string sub = a.Count < 1 ? "status" : a[0].ToLowerInvariant();
-            // status: 종료 코드 0 = 켜짐, 1 = 꺼짐 (LauncherNow '수정' 이 읽음)
-            if (sub == "status")
-            {
-                var m = Sys.AutoMode;
-                if (Cli.Json) Cli.JsonOut(MiniJson.O("on", m != "off", "mode", m));
-                else Cli.Out(I18n.T("자동 실행") + ": " + I18n.T(Sys.AutoModeLabel(m)));
-                return m != "off" ? 0 : 1;
-            }
-            string mode = sub == "on" || sub == "quiet" || sub == "task" ? "task" : sub == "uac" || sub == "prompt" ? "uac" : sub == "off" ? "off" : null;
-            if (mode == null) { Cli.Err(I18n.F("알 수 없는 명령: {0}", a[0])); return 2; }
-            if ((mode == "task" || Sys.TaskExists) && !Cli.NeedAdmin()) return 1;
-            if (!Sys.SetAutoMode(mode, out var err)) { Cli.Err(err); return 1; }
-            Cli.Out(I18n.T("자동 실행") + ": " + I18n.T(Sys.AutoModeLabel(mode))); return 0;
-        }
+        static int AutoCmd(List<string> a) => AutoStart.Cli(a);
 
         /// <summary>NowLink: 이 PC 에 따로 설치한 ClientNow 를 비밀번호 없이 연결 (토큰은 이 PC(127.0.0.1)에서만 통함)</summary>
         static int LinkCmd(List<string> a)

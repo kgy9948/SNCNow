@@ -305,6 +305,8 @@ namespace NowNet
         public sealed class Ev { public DateTime At; public string Proto, User, Remote, Text; }
         public static readonly List<Ev> Events = new List<Ev>();
         public static event Action<Ev> Logged;
+        /// <summary>뒤에서 도는 서버의 활동을 창에 옮겨 적음 (파일에는 그쪽이 이미 적었음)</summary>
+        internal static void Mirror(Ev e, bool notify) { lock (Events) { Events.Add(e); if (Events.Count > 500) Events.RemoveRange(0, Events.Count - 500); } if (notify) Logged?.Invoke(e); }
         public static void Event(string proto, string user, object remote, string text)
         {
             var e = new Ev { At = DateTime.Now, Proto = proto ?? "", User = user ?? "", Remote = remote is IPEndPoint ie ? Net.Clean(ie.Address).ToString() : remote is IPAddress ia ? Net.Clean(ia).ToString() : remote?.ToString() ?? "", Text = text };

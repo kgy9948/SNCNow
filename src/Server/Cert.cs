@@ -12,6 +12,9 @@ namespace NowNet
         static X509Certificate2 _c;
         static string FilePath => Path.Combine(Kit.DataDir, "server-cert.pfx.dpapi");
 
+        /// <summary>로그인 전에는 사용자 열쇠 저장소를 열 수 없음 → PC 저장소에 임시로 올림 (끝나면 지워짐)</summary>
+        internal static bool MachineKeys;
+        static X509KeyStorageFlags Flags => X509KeyStorageFlags.Exportable | (MachineKeys ? X509KeyStorageFlags.MachineKeySet : 0);
         /// <summary>파일이 바뀌었을 때 (가져오기) 다시 읽게</summary>
         public static void Forget() { lock (typeof(Cert)) _c = null; }
         public static X509Certificate2 Get()
@@ -24,7 +27,7 @@ namespace NowNet
                     if (File.Exists(FilePath))
                     {
                         var raw = ProtectedData.Unprotect(File.ReadAllBytes(FilePath), null, DataProtectionScope.LocalMachine);
-                        _c = new X509Certificate2(raw, (string)null, X509KeyStorageFlags.Exportable);
+                        _c = new X509Certificate2(raw, (string)null, Flags);
                         if (_c.NotAfter > DateTime.Now.AddDays(30)) return _c;
                     }
                 }
@@ -51,7 +54,7 @@ namespace NowNet
                     var pfx = c.Export(X509ContentType.Pfx);
                     Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
                     File.WriteAllBytes(FilePath, ProtectedData.Protect(pfx, null, DataProtectionScope.LocalMachine));
-                    return new X509Certificate2(pfx, (string)null, X509KeyStorageFlags.Exportable);
+                    return new X509Certificate2(pfx, (string)null, Flags);
                 }
             }
         }
