@@ -31,7 +31,7 @@ share = os.path.join(work, "r_share"); os.makedirs(share, exist_ok=True); open(s
 # 1. 새 PC / 쓰던 PC
 a = PC("r1"); c, o = a.run("role", "--json"); r = json.loads(o); ck("새 PC: 둘 다, 처음 켤 때 물어봄", r["role"] == "both" and a.role()["ask"] is True, (o, a.role()))
 b = PC("r1b"); json.dump({"firstrun.done": True}, open(b.data("settings.json"), "w")); b.run("role"); ck("1.0.0 을 쓰던 PC: 둘 다, 묻지 않음", b.role() == {"server": True, "client": True, "ask": False, "autostart": "", "firewall": False, "cleanup": False}, b.role())
-ck("role nope = 2", a.run("role", "nope")[0] == 2)
+ck("role nope = 2", a.run("role", "nope")[0] == 2); b2 = PC("r1c"); b2.run("role", "both"); ck("명령줄로 골랐으면 처음 켤 때 묻지 않음", b2.role()["ask"] is False, b2.role())
 
 # 2. 서버를 끄면: 도는 서버가 멈추고, 설정은 그대로, 명령은 쉬운 말로
 a.server(44010, share); keep = a.snap("server.json", "sites.json"); a.sim(task=a.exe, firewall=a.exe)

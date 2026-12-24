@@ -104,8 +104,9 @@ namespace SNCNow
             {
                 bool s = want != "client", c = want != "server";
                 if (Roles.Server && !s && LocalLink.Up && !Cli.Confirm("서버가 켜져 있습니다. 접속한 기기는 끊깁니다. 서버 기능을 끌까요?")) { Cli.Err("바꾸지 않았습니다."); return 1; }
-                Roles.Switch(s, c, false, out err); Roles.Asked();
+                Roles.Switch(s, c, false, out err);
             }
+            if (want != null) Roles.Asked();   // 명령줄로 골랐으면 처음 켤 때 다시 묻지 않음
             var left = Roles.Left();
             if (Cli.Json) { Cli.JsonOut(MiniJson.O("role", Roles.Name, "server", Roles.Server, "client", Roles.Client, "pending", left)); return 0; }
             Cli.Out(I18n.T("쓰는 기능") + ": " + I18n.T(Roles.Label(Roles.Name)));

@@ -3,7 +3,7 @@ adb 로 화면을 읽고 누름. 받는 쪽 PC 서버는 127.0.0.1 에만 (에�
 import ftplib, hashlib, json, os, re, shutil, socket, subprocess, sys, time
 sys.stdout.reconfigure(encoding="utf-8")
 S, old, new, e2e, out, pc = sys.argv[1:7]; assert S.startswith("emulator-"); parts = (sys.argv[7] if len(sys.argv) > 7 else "old,cut,crash,busy,fresh").split(","); os.makedirs(out, exist_ok=True)
-PK = "com.namulabs.sncnow"; env = dict(os.environ, MSYS_NO_PATHCONV="1"); bad = 0; PF, PH = 42121, 48080
+PK = "com.namulabs.sncnow"; env = dict(os.environ, MSYS_NO_PATHCONV="1"); bad = 0; USER = "phone"; PF, PH = 42121, 48080
 def adb(*a, t=90): return subprocess.run(["adb", "-s", S, *a], capture_output=True, env=env, timeout=t).stdout
 def sh(c): return adb("shell", c).decode("utf-8", "replace")
 def ck(n, ok, i=""):
@@ -36,20 +36,19 @@ def launch(): sh("monkey -p %s -c android.intent.category.LAUNCHER 1 >/dev/null 
 def install(apk, r=True): o = adb("install", *(["-r"] if r else []), apk).decode(); sh("pm grant %s android.permission.POST_NOTIFICATIONS; cmd locale set-app-locales %s --locales ko" % (PK, PK)); return "Success" in o
 def tabs(): L = dump(); h = max(b[3] for _, b in L); return [s for s, b in L if b[1] > h * .9]
 def ftp():
-    f = ftplib.FTP(); f.connect("127.0.0.1", PF, 6); f.login("me", "pass-1234"); return f
+    f = ftplib.FTP(); f.connect("127.0.0.1", PF, 6); f.login(USER, "12341234"); return f
 def up():
     try: f = ftp(); f.close(); return True
     except Exception: return False
 def svc(): return "ServerService" in sh("dumpsys activity services " + PK)
 def boot_off(): o = sh("dumpsys package " + PK); i = o.find("disabledComponents:"); return i >= 0 and "BootReceiver" in o[i:i + 400]
 def power(): L = dump(); b = next(b for s, b in L if s == "이 휴대폰의 서버"); sh("input tap %d %d" % (W * .86, b[3])); time.sleep(3)
-W = int(re.findall(r"(\d+)x\d+", sh("wm size"))[-1]); adb("forward", "tcp:%d" % PF, "tcp:2121"); sh("settings put global window_animation_scale 0; settings put global transition_animation_scale 0")
+W, H = map(int, re.findall(r"(\d+)x(\d+)", sh("wm size"))[-1]); adb("forward", "tcp:%d" % PF, "tcp:2121"); sh("settings put global window_animation_scale 0; settings put global transition_animation_scale 0")
 def prepare(apk):
     """1.0.0 을 새로 깔고 어두운 테마 · 계정을 정한 상태"""
     adb("uninstall", PK); ck("설치", install(apk, False)); launch(); tap("심플 다크"); tap("다음")
-    tap("사용자 이름"); sh("input keyevent KEYCODE_MOVE_END; " + "input keyevent 67; " * 8 + "input text me"); sh("input keyevent 111"); time.sleep(.6)
-    sh("input swipe %d 1500 %d 600 300" % (W // 2, W // 2)); time.sleep(.8)
-    tap("새 비밀번호 (8자 이상)"); sh("input text pass-1234"); sh("input keyevent 111"); time.sleep(.5); tap("비밀번호 확인"); sh("input text pass-1234"); sh("input keyevent 111"); time.sleep(.5); tap("다음"); time.sleep(2); tap("닫기")
+    [sh("input swipe %d %d %d %d 300; sleep .4" % (W // 2, H * .75, W // 2, H * .3)) for _ in range(3)]
+    tap("새 비밀번호 (8자 이상)"); sh("input text 12341234"); sh("input keyevent 111"); time.sleep(.5); tap("비밀번호 확인"); sh("input text 12341234"); sh("input keyevent 111"); time.sleep(.5); tap("다음"); time.sleep(2); tap("닫기")
 if "old" in parts:
     prepare(old); ck("1.0.0 홈", "이 휴대폰의 서버" in text(), text())
     ck("위에 새 버전 설치 (같은 서명)", install(new)); v = sh("dumpsys package %s | grep versionCode" % PK); ck("versionCode 2", "versionCode=2" in v, v); launch(); t = text()
