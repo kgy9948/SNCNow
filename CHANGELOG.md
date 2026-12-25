@@ -1,5 +1,13 @@
 # 변경 내역
 
+## 1.3.1 (2026-12-25) — 창 크기와 업데이트 고침 · Window size and update fixes
+- PC 에서 창을 최대화 · 최소화했다가 되돌릴 때마다 길어져 전송 줄이 화면 밖으로 나가던 문제를 고쳤습니다
+- 앱 안에서 업데이트하면 지금 쓰는 SyncPier 가 그 자리에서 바뀝니다. 모든 사용자용으로 폴더를 직접 골라 설치했을 때 사용자 폴더에 하나 더 깔리고 쓰던 것은 옛 버전으로 남던 문제를 고쳤습니다 (PC)
+
+---
+- On the PC, the window no longer grows each time it is restored from maximised or minimised, which pushed the transfer row off the screen
+- Updating from inside the app now replaces the SyncPier you use. If it was installed for all users in a folder of your choice, a second copy went into your user folder and the one in use stayed old (PC)
+
 ## 1.3.0 (2026-12-25) — 새 이름 SyncPier · New name: SyncPier
 - **SNCNow 의 이름이 SyncPier 로 바뀌었습니다.** 설정과 기록은 그대로 이어집니다. 옛 명령 `sncnow` 도 계속 쓸 수 있습니다
 - 아이콘 · 시작 애니메이션 · 강조 색을 새로 만들었습니다
