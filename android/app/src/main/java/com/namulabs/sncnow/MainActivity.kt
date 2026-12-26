@@ -57,6 +57,7 @@ class MainActivity : ComponentActivity() {
             SncTheme(dark) { Surface(Modifier.fillMaxSize(), color = LocalPal.current.window) { if (AppPrefs.firstRun) FirstRunWizard() else Root() } }
         }
         NowBoot.play(this, savedInstanceState, when (AppPrefs.theme) { "dark" -> true; "light" -> false; else -> NowBoot.systemDark(this) })
+        FreeDroidWarn.korean = { Lang.ko }; FreeDroidWarn.attach(this, savedInstanceState, { warnLook(this) }, ready = { !AppPrefs.firstRun && Sessions.edit == null && !NowBoot.showing })
     }
 
     override fun onResume() {
@@ -67,7 +68,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
+        super.onNewIntent(intent); FreeDroidWarn.newIntent(this, intent)
         route(intent)
     }
 }

@@ -69,5 +69,7 @@ private fun AboutCard() {
             OutlinedButton({ open(ctx, REPO) }, shape = Btn) { Text("GitHub") }
             OutlinedButton({ open(ctx, "mailto:kgy9948@naver.com?subject=" + Uri.encode("[SyncPier Android " + BuildConfig.VERSION_NAME + "]")) }, shape = Btn) { Text(t("문의 · 버그 신고", "Contact · report a bug")) }
         }
+        OutlinedButton({ FreeDroidWarn.again(ctx) { warnLook(ctx) } }, shape = Btn) { Text(t("'Android 개발자 확인' 안내 다시 보기", "Show the Android developer verification notice again")) }
+        Sub(t("오픈소스: FreeDroidWarn (woheller69, Apache License 2.0) — 이 안내의 문장과 링크", "Open source: FreeDroidWarn (woheller69, Apache License 2.0) — text and links of that notice"))
     }
 }

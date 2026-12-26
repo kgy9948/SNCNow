@@ -3,10 +3,12 @@
 ## 1.3.1 (2026-12-25) — 창 크기와 업데이트 고침 · Window size and update fixes
 - PC 에서 창을 최대화 · 최소화했다가 되돌릴 때마다 길어져 전송 줄이 화면 밖으로 나가던 문제를 고쳤습니다
 - 앱 안에서 업데이트하면 지금 쓰는 SyncPier 가 그 자리에서 바뀝니다. 모든 사용자용으로 폴더를 직접 골라 설치했을 때 사용자 폴더에 하나 더 깔리고 쓰던 것은 옛 버전으로 남던 문제를 고쳤습니다 (PC)
+- **Android 1.3.1**: 앱을 켜면 Google 의 'Android 개발자 확인' 제도를 알려 주는 안내가 나옵니다. 이번만 닫기 · 다음 업데이트까지 닫기 · 평생 보지 않기 중에서 고르고, 설정에서 다시 볼 수 있습니다
 
 ---
 - On the PC, the window no longer grows each time it is restored from maximised or minimised, which pushed the transfer row off the screen
 - Updating from inside the app now replaces the SyncPier you use. If it was installed for all users in a folder of your choice, a second copy went into your user folder and the one in use stayed old (PC)
+- **Android 1.3.1**: A notice about Google's Android developer verification appears when the app opens. Close it once, until the next update or for good; Settings can bring it back
 
 ## 1.3.0 (2026-12-25) — 새 이름 SyncPier · New name: SyncPier
 - **SNCNow 의 이름이 SyncPier 로 바뀌었습니다.** 설정과 기록은 그대로 이어집니다. 옛 명령 `sncnow` 도 계속 쓸 수 있습니다
