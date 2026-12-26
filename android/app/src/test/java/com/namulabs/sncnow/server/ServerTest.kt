@@ -220,4 +220,28 @@ class ServerTest {
             }
         } finally { Hub.cfg = old }
     }
+    /** 덮어쓰는 올리기가 끊김: 앞의 파일이 남고, 다시 올리면 사본이 남지 않음 */
+    @Test fun ftpCutUploadKeepsOld() {
+        val d = File(root, "cut").also { it.mkdirs() }; val f = File(d, "f.bin"); val old = "OLD".repeat(999).toByteArray(); Keep.graceMs = 700
+        fun stor(n: Int, die: Boolean) {
+            Socket("127.0.0.1", ftp.boundPort).use { c ->
+                val i = BufferedInputStream(c.getInputStream()); fun r(): String { while (true) { val l = HttpBits.readLine(i)!!; if (l.length > 3 && l[3] == ' ') return l } }
+                fun q(s: String): String { c.getOutputStream().write((s + "\r\n").toByteArray()); return r() }
+                r(); q("USER me"); q("PASS $PW"); q("TYPE I"); val a = q("PASV").substringAfter('(').substringBefore(')').split(',').map { it.toInt() }
+                Socket("127.0.0.1", a[4] * 256 + a[5]).use { s -> c.getOutputStream().write("STOR /cut/f.bin\r\n".toByteArray()); r(); s.getOutputStream().write(ByteArray(n) { 7 }); s.getOutputStream().flush(); if (die) c.close() }
+                if (!die) assertTrue(r().startsWith("226"))
+            }
+        }
+        f.writeBytes(old); stor(5000, true); Thread.sleep(250); assertTrue(d.listFiles()!!.any { it.readBytes().contentEquals(old) })
+        stor(9000, false); assertEquals(9000L, f.length()); Thread.sleep(900); assertEquals(listOf("f.bin"), d.list()!!.toList())
+        f.writeBytes(old); stor(5000, true); Thread.sleep(1200); assertArrayEquals(old, File(d, "f (2).bin").readBytes()); assertEquals(5000L, f.length())
+    }
+    @Test fun davMoveNeverDeletesTheSource() {
+        val d = File(root, "mv").also { it.mkdirs() }; File(d, "in").mkdir(); File(d, "in/x.txt").writeText("x"); File(d, "y.txt").writeText("y")
+        fun mv(m: String, a: String, b: String) = req(m, a, null, mapOf("Destination" to "http://h$b")).code
+        assertEquals(409, mv("MOVE", "/mv/in/x.txt", "/mv/in")); assertEquals("x", File(d, "in/x.txt").readText())
+        assertEquals(204, mv("MOVE", "/mv/y.txt", "/mv/in/x.txt")); assertEquals("y", File(d, "in/x.txt").readText())
+        val c = mv("MOVE", "/mv/in/x.txt", "/mv/in/X.TXT"); assertTrue("$c", c in 201..204 || c == 403); assertEquals("y", File(d, "in").listFiles()!!.single().readText())
+        assertEquals(204, mv("COPY", "/mv/in", "/mv/in2").let { mv("COPY", "/mv/in", "/mv/in2") }); assertTrue(d.list()!!.none { it.endsWith(Keep.EXT) })
+    }
 }

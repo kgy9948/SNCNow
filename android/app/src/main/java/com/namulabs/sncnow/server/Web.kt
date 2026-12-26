@@ -15,7 +15,7 @@ object Web {
         val ko = lang == "ko"
         fun L(k: String, e: String) = if (ko) k else e
         fun h(s: String) = HttpBits.xml(s)
-        val items = (dir.listFiles() ?: emptyArray()).filter { Hub.vfs?.inside(it) == true }
+        val items = (dir.listFiles() ?: emptyArray()).filter { Hub.vfs?.inside(it) == true && !Keep.hidden(it) }
             .sortedWith(compareBy<File>({ !it.isDirectory }, { it.name.lowercase() }))
         val sb = StringBuilder(8192)
         sb.append("<!doctype html><html lang=\"").append(lang).append("\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">")

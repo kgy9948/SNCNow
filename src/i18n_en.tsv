@@ -903,3 +903,23 @@ ClientNow 설정을 가져왔습니다. 쓰려면 설정 맨 위에서 '클라�
 지금 서버는 로그인하기 전에 켜진 것이라 창을 관리자 권한으로 열어도 보통 권한 그대로입니다. 관리자만 볼 수 있는 폴더를 공유하려면 설정 › Windows 와 함께 시작에서 다른 방식을 고르세요.	The server was started before sign-in and keeps normal rights even if this window runs as administrator. To share folders only administrators can open, choose another way in Settings › Start with Windows.
 로그인하기 전에 켜진 서버가 이미 뒤에서 돌고 있습니다. 끄려면: syncpier server off  (다시 켜려면 server on)	The server started before sign-in is already running in the background. To stop it: syncpier server off  (server on starts it again)
 Windows 와 함께 켜기: normal = 로그인하면 조용히, admin-uac = 관리자 확인 창을 보고, boot = 로그인하기 전에 서버만 (정할 때 한 번 확인)	Start with Windows: normal = silently at sign-in, admin-uac = after the administrator prompt, boot = only the server, before sign-in (asks once when you set it)
+서버 설정 파일을 읽을 수 없습니다 (깨짐). 지금 파일은 그대로 두고 {0} 에도 남겼습니다. 서버는 켜지 않습니다. 새로 시작하려면: syncpier server start-over	The server settings file is damaged and cannot be read. It was left as it is, with a copy in {0}. The server will not start. To begin again: syncpier server start-over
+사용자 목록이 비어 있습니다. 전에 로그인하던 이름: {0}. 직접 지운 것이 아니라면 1.3.1 까지 있던 문제로 지워진 것입니다. 비밀번호는 되살릴 수 없으니 같은 이름으로 다시 만들고 폴더를 골라 주세요. 공유하던 폴더와 파일은 그대로 있습니다.	The user list is empty. Names that signed in before: {0}. If you did not delete them yourself, a problem in 1.3.1 and earlier erased them. Passwords cannot be recovered: create the users again with the same names and choose their folders. The shared folders and files are untouched.
+서버 설정 파일이 깨지거나 비어 있어 예비로 되살렸습니다. 사용자와 공유 폴더를 한 번 확인해 주세요.	The server settings file was damaged or empty and was restored from the spare copy. Please check the users and shared folders once.
+설정 파일은 멀쩡합니다. 아무것도 하지 않았습니다.	The settings file is fine. Nothing was changed.
+깨진 설정은 .broken 으로 남겨 두고 새로 시작할까요? 사용자를 다시 만들어야 합니다.	Begin again and keep the damaged settings as .broken? You will have to create the users again.
+새로 시작했습니다.	Started again.
+서버 설정 파일이 깨져 읽을 수 없습니다. 예비도 없어 서버를 켜지 않았습니다. 깨진 파일은 지우지 않고 server.json.broken 으로도 남겨 두었습니다.	The server settings file is damaged and there is no spare copy, so the server was not started. The damaged file was not deleted, and a copy is in server.json.broken.
+새로 시작…	Begin again…
+새로 시작	Begin again
+새로 시작하면 사용자와 공유 폴더를 다시 만들어야 합니다. 저장한 사이트는 그대로입니다. 깨진 파일은 남겨 둡니다.	You will have to create the users and shared folders again. Saved sites stay. The damaged file is kept.
+설정 폴더 열기	Open settings folder
+사용자 보기	Show users
+ServerNow 때의 사용자 가져오기…	Import the users from ServerNow…
+올리기가 끊겨 앞의 파일을 휴지통에 남김: 	Upload was cut off; the previous file is in the trash: 
+올리기가 끊겨 앞의 파일을 되돌림: 	Upload was cut off; the previous file was put back: 
+올리기가 끊겨 앞의 파일을 옆에 남김: 	Upload was cut off; the previous file was kept next to it: 
+서버 설정 파일이 깨져 서버를 켜지 않았습니다.	The server settings file is damaged, so the server was not started.
+서버 설정을 예비로 되살렸습니다. 사용자를 확인해 주세요.	The server settings were restored from the spare copy. Please check your users.
+사용자 목록이 비어 있습니다. 전에 로그인하던 이름: {0}	The user list is empty. Names that signed in before: {0}
+자세히…	Details…

@@ -19,3 +19,13 @@ Android 와 실제 PC 서버: `./gradlew assembleRelease -Pe2e` 로 만든 시�
 쓸 기능 시험은 `SNCNOW_SIM=파일.json` 을 주어 작업 스케줄러 · 방화벽 · 로그온 실행 · 관리자 확인을 그 파일 안에서만 흉내 냅니다 (실제 Windows 는 읽지도 바꾸지도 않음). Android 는 `python tests/android_roles.py emulator-5582 <1.0.0 apk> <새 apk> <-Pe2e apk> <나올 폴더> out`.
 
 옛 ServerNow 는 `Net.Listen` 과 찾기를 127.0.0.1 에만 열도록 고쳐 빌드한 것을 씁니다.
+
+잃지 않는지 보는 시험 (모두 127.0.0.1 · 따로 둔 데이터):
+
+```
+python tests/safe_upload.py <SyncPier 폴더> <작업 폴더> <첫 포트>        # 덮어쓰는 올리기가 끊길 때: 프로토콜 여섯 · 권한 · 잠금 · 죽은 서버
+python tests/settings_race.py <SyncPier 폴더> <작업 폴더> <첫 포트>      # 설정을 쓰는 순간에 읽혀도 사용자가 남는지
+python tests/settings_repair.py <SyncPier 폴더> <작업 폴더> <첫 포트>    # 깨지거나 없어진 설정: 예비 · 알림
+python tests/self_update.py <옛 포터블> <새 Portable.zip> <작업 폴더> <첫 포트>
+python tests/android_safe.py <emulator-55xx> <옛 apk> <새 apk> <-Pe2e apk> <나올 폴더> <PC 폴더>
+```

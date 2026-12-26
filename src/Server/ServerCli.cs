@@ -16,6 +16,7 @@ namespace SNCNow
         static int Serve(List<string> a)
         {
             if (Background.Up) { Cli.Err("로그인하기 전에 켜진 서버가 이미 뒤에서 돌고 있습니다. 끄려면: syncpier server off  (다시 켜려면 server on)"); return 1; }
+            if (ServerConfig.Damaged) { Cli.Err(ServerConfig.DamagedText); return 1; }
             if (Hub.Config.Users.Count == 0) Cli.Out(I18n.T("사용자가 없습니다. 먼저 'SyncPier server user add <이름> --path <폴더>' 로 만드세요."));
             Hub.Logged += e => { if (!Cli.Quiet) Console.WriteLine($"{e.At:HH:mm:ss}  {e.Proto,-9} {e.User,-10} {e.Remote,-15} {I18n.T(e.Text)}"); };
             Servers.Force = true;   // 창의 서버 스위치와 상관없이 이 창에서는 켬
@@ -68,9 +69,16 @@ namespace SNCNow
 
         static string OnOff(bool b) => b ? I18n.T("켜짐") : I18n.T("꺼짐");
 
+        /// <summary>설정 파일에 생긴 일 (깨짐 · 예비로 되살림 · 지워진 사용자)</summary>
+        static void ConfigNews()
+        {
+            if (ServerConfig.Damaged) Cli.Err(ServerConfig.DamagedText);
+            else if (ServerConfig.Notice == "restored") Cli.Err("서버 설정 파일이 깨지거나 비어 있어 예비로 되살렸습니다. 사용자와 공유 폴더를 한 번 확인해 주세요.");
+            else { var l = ServerConfig.LostUsers(); if (l.Count > 0) Cli.Err(ServerConfig.LostText(l)); }
+        }
         static int Status()
         {
-            var c = Hub.Config;
+            var c = Hub.Config; ConfigNews();
             if (Cli.Json)
             {
                 Cli.JsonOut(MiniJson.O("on", c.On, "running", LocalLink.Up, "name", c.ServerName, "sftp", c.Sftp, "sftpPort", (double)c.SftpPort, "ftp", c.Ftp, "ftpPort", (double)c.FtpPort, "dav", c.Dav, "davPort", (double)c.DavPort,

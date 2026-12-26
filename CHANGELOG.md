@@ -1,5 +1,29 @@
 # 변경 내역
 
+## 1.3.2 (2026-12-27) — 설정과 파일을 잃지 않게 · No more lost settings or files
+**업데이트한 뒤 SyncPier 를 한 번 열어 주세요.** 1.3.1 까지는 서버의 사용자 목록이 지워질 수 있었습니다. 지워진 것으로 보이면 전에 접속하던 이름을 알려 드립니다. 비밀번호는 되살릴 수 없어 그 사용자는 다시 만들어야 합니다. 사용자가 그대로 보이면 하실 일이 없습니다.
+- **사용자 목록이 지워지던 문제를 고쳤습니다 (PC).** 다른 기기가 로그인하는 순간과 겹치면 서버가 설정을 못 읽고 기본값으로 다시 켜졌고, 드물게 사용자와 포트 설정이 지워졌습니다
+- **설정의 예비를 둡니다 (PC · 리눅스).** 설정 파일이 깨지거나 없어지면 예비로 되살리고 알려 줍니다. 예비도 없으면 서버를 켜지 않고, 깨진 파일을 덮어쓰지도 않습니다 (`syncpier server start-over` 로 새로 시작)
+- **덮어쓰는 올리기가 끊겨도 앞의 파일이 남습니다** (NOW · SFTP · SCP · FTP · WebDAV · 웹). 다 받으면 바뀌고, 끊긴 채 3분이 지나면 앞의 파일이 '이름 (2)' 로 보입니다 (리눅스는 휴지통). 그동안 디스크에 두 파일의 자리가 함께 필요합니다
+- **받다가 끊겨도 있던 파일이 그대로 있습니다** (PC · 리눅스 · Android)
+- 끊긴 올리기를 이을 때 가운데가 잘못될 수 있던 것과, 끊긴 파일이 다 올라간 것처럼 보이던 것을 고쳤습니다
+- WebDAV 로 자기 자신 · 자기를 품은 폴더 · 자기 안으로 옮기거나 복사할 때 원본이 지워지던 것을 고쳤습니다. 옮기기가 실패하면 덮일 뻔한 것도 돌아옵니다
+- SFTP · FTP 로 폴더를 가리키는 링크를 지우면 그 폴더 안까지 지우던 것을 고쳤습니다. 이제 링크만 지웁니다
+- 이름의 대소문자만 다른 두 파일을 함께 받을 때 하나가 사라지던 것을 고쳤습니다
+- **Android 1.3.2**: 위의 전송 문제를 폰에서도 고쳤습니다. '새 이름으로' 를 고른 전송이 끊긴 뒤 다시 시도하면 있던 파일 뒤에 이어 붙어 그 파일이 깨지던 것도 고쳤습니다
+
+---
+**Please open SyncPier once after updating.** Up to 1.3.1 the server's user list could be erased. If that seems to have happened, SyncPier shows the names that used to sign in. Passwords cannot be recovered, so those users have to be created again. If your users are still there, there is nothing to do.
+- **The user list is no longer erased (PC).** When another device signed in at the wrong moment, the server could not read its settings and restarted with defaults. In rare cases the users and ports were lost
+- **A spare copy of the settings is kept (PC, Linux).** A damaged or missing settings file is restored from it, and you are told. Without a spare, the server does not start and the damaged file is not overwritten (`syncpier server start-over` begins again)
+- **If an upload that overwrites a file is cut off, the previous file stays** (NOW, SFTP, SCP, FTP, WebDAV, web). It is replaced once the upload is complete. Three minutes after a cut, the previous file appears as 'name (2)' (on Linux, in the trash). Until then the disk needs room for both
+- **An interrupted download leaves your existing file as it was** (PC, Linux, Android)
+- Resuming a cut upload could leave wrong data in the middle, and a cut upload could look complete. Both fixed
+- WebDAV: moving or copying something onto itself, onto the folder that contains it or into itself no longer deletes the original. If a move fails, whatever it would have replaced comes back
+- SFTP and FTP: deleting a link to a folder no longer empties that folder. Only the link is deleted
+- Downloading two files whose names differ only in upper and lower case no longer loses one of them
+- **Android 1.3.2**: the transfer problems above are fixed on the phone too. Retrying a cut transfer after choosing 'New name' no longer appends to, and damages, the existing file
+
 ## 1.3.1 — 리눅스 시험판 (2026-12-26) · Linux test version
 - **SyncPier 가 리눅스에서도 됩니다** (x64 · arm64, AppImage · deb · rpm · pacman · tar.gz). 서버와 파일 전송이 한 창에 있고, Windows 판과 서로 접속합니다
 - 창 없이 켜 두기(systemd 사용자 서비스), 방화벽 · 낮은 포트를 여는 명령 보기, 열쇠고리에 비밀번호 열쇠 두기, 공유 폴더 밖을 가리키는 링크 막기, 권한(SFTP · SCP) 주고받기

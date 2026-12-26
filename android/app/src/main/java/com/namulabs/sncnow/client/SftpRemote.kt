@@ -103,8 +103,9 @@ class SftpRemote private constructor(private val session: Session, private val s
             val le = e as ChannelSftp.LsEntry
             if (le.filename == "." || le.filename == "..") continue
             var a = le.attrs
-            if (a.isLink) try { a = sftp.stat(RPath.join(path, le.filename)) } catch (_: Exception) {}
-            out.add(item(le.filename, a))
+            val link = a.isLink
+            if (link) try { a = sftp.stat(RPath.join(path, le.filename)) } catch (_: Exception) {}
+            out.add(item(le.filename, a).copy(link = link))
         }
         out
     }
@@ -133,7 +134,7 @@ class SftpRemote private constructor(private val session: Session, private val s
     }
 
     override fun mkdir(path: String) = io { sftp.mkdir(path) }
-    override fun delete(path: String, isDir: Boolean) = io { if (isDir) Remotes.deleteRecursive(this, path, { sftp.rmdir(it) }, { sftp.rm(it) }) else sftp.rm(path) }
+    override fun delete(path: String, isDir: Boolean) = io { if (isDir && !sftp.lstat(path).isLink) Remotes.deleteRecursive(this, path, { sftp.rmdir(it) }, { sftp.rm(it) }) else sftp.rm(path) }
     override fun rename(from: String, to: String) = io { sftp.rename(from, to) }
     override fun close() { try { sftp.disconnect() } catch (_: Exception) {}; try { session.disconnect() } catch (_: Exception) {} }
 }

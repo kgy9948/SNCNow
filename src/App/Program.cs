@@ -139,6 +139,7 @@ namespace SNCNow
                     cmd = a[0].ToLowerInvariant(); a.RemoveAt(0);
                     if ((cmd == "on" || cmd == "off") && !Roles.Server) return RoleOff(true);
                     if (cmd == "on" || cmd == "off") return Power(cmd == "on");
+                    if (cmd == "start-over") { if (!ServerConfig.Damaged) { Cli.Out(I18n.T("설정 파일은 멀쩡합니다. 아무것도 하지 않았습니다.")); return 0; } if (!Cli.Confirm("깨진 설정은 .broken 으로 남겨 두고 새로 시작할까요? 사용자를 다시 만들어야 합니다.")) return 1; ServerConfig.StartOver(); Cli.Out(I18n.T("새로 시작했습니다.")); return 0; }
                     if (!ServerVerbs.Contains(cmd) && !new[] { "lab", "labs", "version", "help" }.Contains(cmd)) { Cli.Err(I18n.F("알 수 없는 명령: {0}", "server " + cmd)); Help(); return 2; }
                 }
                 if (ServerVerbs.Contains(cmd)) return Roles.Server || _admin ? ServerCmd(cmd, a) : RoleOff(true);

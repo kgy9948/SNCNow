@@ -47,7 +47,13 @@ namespace SNCNow
         bool Losing => !_tray && Servers.On && !Back.Attached && Hub.Config.Users.Count > 0;
         protected override bool MustAsk => Moving || Losing; protected override Task<bool> AskLeave() { NowApp.ShowMain(); return Moving ? Dialogs.Confirm(this, "파일을 주고받는 중입니다. 지금 끝내면 멈춥니다.", "끝내기", "계속 전송", true) : Dialogs.Confirm(this, "창을 닫으면 서버도 꺼집니다. 계속 켜 두려면 '서버' 의 '창 없이 켜 두기' 를 쓰세요.", "끝내기", "취소"); }
         public override string UpdateBlock => Moving ? W("파일을 주고받는 중입니다. 전송이 끝난 뒤 업데이트하세요.") : null; protected override void OnRebuild() => MakeTray();
-        protected override async Task OnReady() { await Task.Run(() => { Service.Heal(""); Back.Follow(); Service.Heal(Back.Attached ? Back.Version : ""); Servers.Apply(); _watch = Program.Watch(); }); _tick.Start(); MakeTray(); Open_(NowApp.Args); Soon(); _fw = await Task.Run(() => Sys.Firewall(C)); Soon(); }
+        protected override async Task OnReady() { await Task.Run(() => { Service.Heal(""); Back.Follow(); Service.Heal(Back.Attached ? Back.Version : ""); Servers.Apply(); _watch = Program.Watch(); }); _tick.Start(); ConfigNews(); MakeTray(); Open_(NowApp.Args); Soon(); _fw = await Task.Run(() => Sys.Firewall(C)); Soon(); }
+        void ConfigNews()
+        {
+            if (!Roles.Server) return; if (ServerConfig.Damaged) { Banner(W("서버 설정 파일이 깨져 읽을 수 없습니다. 예비도 없어 서버를 켜지 않았습니다. 깨진 파일은 지우지 않고 server.json.broken 으로도 남겨 두었습니다."), ("새로 시작…", async () => { if (!await Dialogs.Confirm(this, "새로 시작하면 사용자와 공유 폴더를 다시 만들어야 합니다. 저장한 사이트는 그대로입니다. 깨진 파일은 남겨 둡니다.", "새로 시작")) return; Banner(null); ServerConfig.StartOver(); Servers.Apply(); RefreshPage(); }, true), ("설정 폴더 열기", () => Kit.Open(Kit.DataDir), false)); return; }
+            if (ServerConfig.Notice == "restored") { void Seen() { ServerConfig.Notice = null; Banner(null); } Banner(W("서버 설정 파일이 깨지거나 비어 있어 예비로 되살렸습니다. 사용자와 공유 폴더를 한 번 확인해 주세요."), ("사용자 보기", () => { Seen(); ShowPage("users"); }, true), ("닫기", Seen, false)); return; }
+            var l = ServerConfig.LostUsers(); void Done() { Kit.Set("lost.checked", true); Banner(null); } if (l.Count == 0) { Kit.Set("lost.checked", true); return; } Banner(ServerConfig.LostText(l), ("사용자 만들기", () => { Done(); _ = AddUser(); }, true), ("닫기", Done, false));
+        }
         void MakeTray() { if (_tray && HideOnClose && !Shot.On) Tray.Show("SyncPier", NowApp.ShowMain, ("열기", NowApp.ShowMain), (null, null), ("끝내기", Quit)); else Tray.Hide(); }
         public override void OnSecondInstance(string cwd, string[] args) => Open_(args); void Open_(string[] a) { var u = a.FirstOrDefault(x => x.Contains("://")); if (u != null && Roles.Client) try { _ = Connect(Site.Parse(u)); } catch (RemoteException e) { _ = Dialogs.Error(this, e.Message); } }
         void Apply_() { C.Save(); _ = Task.Run(() => { Servers.Apply(); var f = Sys.Firewall(C); Dispatcher.UIThread.Post(() => { _fw = f; MakeTray(); Soon(); }); }); }

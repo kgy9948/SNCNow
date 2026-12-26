@@ -8,7 +8,7 @@ def ok(n, c, more=""):
     else: bad += 1; print("  틀림", n, more, flush=True)
 def env(h):
     d = f"{W}/{h}"; os.makedirs(d + "/run", exist_ok=True); os.chmod(d + "/run", 0o700)
-    return dict(PATH=os.environ["PATH"], HOME=d, XDG_RUNTIME_DIR=d + "/run", SNCNOW_BIND="127.0.0.1", LANG="ko_KR.UTF-8", NOW_NO_KEYRING="1")
+    return dict(PATH=os.environ["PATH"], HOME=d, XDG_RUNTIME_DIR=d + "/run", SNCNOW_BIND="127.0.0.1", LANG="ko_KR.UTF-8", NOW_NO_KEYRING="1", SNCNOW_GRACE_MS="400")
 def run(h, *a, code=0, t=240):
     p = subprocess.run([exe, *a], capture_output=True, env=env(h), timeout=t, stdin=subprocess.DEVNULL, cwd=f"{W}/{h}"); o = (p.stdout + p.stderr).decode("utf-8", "replace")
     if code is not None and p.returncode != code: raise AssertionError(f"exit {p.returncode}: {' '.join(a)}\n{o}")
@@ -84,7 +84,8 @@ def t_share():
     run("c2", "rm", s.url("dav"), "/안", *A); ok("폴더째 휴지통", "안" in trash("srv2"))
     # 대소문자만 다른 이름
     w(s.d + "/A.txt", "큰"); w(s.d + "/a.txt", "작은"); c, o = run("c2", "mv", s.url("now"), "/A.txt", "/a.txt", *A, code=None); ok("다른 파일 위로 옮기지 않음", rd(s.d + "/A.txt") == "큰".encode() and rd(s.d + "/a.txt") == "작은".encode(), o)
-    if shutil.which("sftp"):
+    if not shutil.which("sftp"): ok("openssh-client 가 있어야 함", False)
+    else:
         k = f"{W}/c2/k"; subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", k], check=True); run("srv2", "server", "user", "key", "tester", "add", k + ".pub"); time.sleep(1); w(f"{W}/c2/hi.sh", "#!/bin/sh\n", 0o750)
         base = ["-oStrictHostKeyChecking=no", "-oUserKnownHostsFile=/dev/null", "-oIdentitiesOnly=yes", "-i", k]; p = subprocess.run(["sftp", "-q", "-b", "-", "-P", str(s.base), *base, "tester@127.0.0.1"], input=f"put -p {W}/c2/hi.sh hi.sh\nchmod 700 run.sh\nls -l run.sh\nget -p run.sh {W}/c2/run2.sh\n".encode(), capture_output=True); ok("OpenSSH sftp", p.returncode == 0, p.stderr.decode()); ok("권한", stat.S_IMODE(os.stat(s.d + "/hi.sh").st_mode) == 0o750 and stat.S_IMODE(os.stat(s.d + "/run.sh").st_mode) == 0o700 and b"-rwx------" in p.stdout, p.stdout.decode())
         p = subprocess.run(["scp", "-O", "-q", "-P", str(s.base), *base, f"{W}/c2/hi.sh", "tester@127.0.0.1:/scp.sh"], capture_output=True); ok("scp -O", p.returncode == 0 and rd(s.d + "/scp.sh") == b"#!/bin/sh\n", p.stderr.decode())
@@ -100,7 +101,7 @@ def t_dav():
     st = dav(s, "MOVE", "/a.txt", "/a.txt"); ok("자기 자신으로 MOVE", rd(s.d + "/a.txt") == "하나뿐".encode() and st == 403, st); st = dav(s, "COPY", "/a.txt", "/a.txt"); ok("자기 자신으로 COPY", rd(s.d + "/a.txt") == "하나뿐".encode(), st)
     st = dav(s, "MOVE", "/a.txt", "/A.txt"); ok("대소문자만 바꾸기", os.path.exists(s.d + "/A.txt") and rd(s.d + "/A.txt") == "하나뿐".encode(), st)
     st = dav(s, "MOVE", "/d/in.txt", "/d"); ok("품은 폴더 위로", rd(s.d + "/d/in.txt") == "안".encode() and st == 409, st); st = dav(s, "COPY", "/d", "/d/x"); ok("자기 안으로 COPY", st == 409 and not os.path.exists(s.d + "/d/x"), st)
-    w(s.d + "/b.txt", "둘"); st = dav(s, "MOVE", "/A.txt", "/b.txt"); ok("덮어쓰는 MOVE", st == 204 and rd(s.d + "/b.txt") == "하나뿐".encode() and "b.txt" in trash("srv3"), st); s.stop()
+    w(s.d + "/b.txt", "둘"); st = dav(s, "MOVE", "/A.txt", "/b.txt"); ok("덮어쓰는 MOVE", st == 204 and rd(s.d + "/b.txt") == "하나뿐".encode() and any(x.startswith("b") for x in trash("srv3")), st); s.stop()
 
 def t_cut():
     s = Server("srv4", 23500); env("c4"); new = os.urandom(20 << 20); w(f"{W}/c4/f.bin", new); old = os.urandom(3 << 20)
@@ -118,7 +119,7 @@ def t_cut():
         w(t, old); c = Cut(s.base + (3 if pr == "now" else 0), 3 << 20, 99); code, o = run("c4", "get", s.url(pr, c.port), "/big.bin", "--to", f"{W}/c4", "--overwrite", *A, code=None); ok(pr + " 못 받으면 있던 파일 그대로", code != 0 and rd(t) == old, o); ok(pr + " 임시 파일 없음", not [x for x in os.listdir(f"{W}/c4") if x.endswith("~")])
         c = Cut(s.base + (3 if pr == "now" else 0), 6 << 20, 1); run("c4", "get", s.url(pr, c.port), "/big.bin", "--to", f"{W}/c4", "--overwrite", *A, code=None); ok(pr + " 이어받기", rd(t) == new)
     # 덮어쓰다 영영 끊김: 앞의 것은 휴지통에
-    w(s.d + "/귀한.bin", old); w(f"{W}/c4/귀한.bin", new); c = Cut(s.base + 3, 5 << 20, 99); run("c4", "put", s.url("now", c.port), f"{W}/c4/귀한.bin", "--overwrite", *A, code=None); time.sleep(.5); got = [rd(p) == old for n, p in trash("srv4").items() if n.startswith("귀한")]; ok("덮어쓰다 끊기면 앞의 파일이 휴지통에", any(got), str(trash("srv4").keys())); ok("숨은 조각 없음", not [x for x in os.listdir(s.d) if x.endswith("~")], str(os.listdir(s.d)))
+    w(s.d + "/귀한.bin", old); w(f"{W}/c4/귀한.bin", new); c = Cut(s.base + 3, 5 << 20, 99); run("c4", "put", s.url("now", c.port), f"{W}/c4/귀한.bin", "--overwrite", *A, code=None); time.sleep(1.2); got = [rd(p) == old for n, p in trash("srv4").items() if n.startswith("귀한")]; ok("덮어쓰다 끊기면 앞의 파일이 휴지통에", any(got), str(trash("srv4").keys())); ok("숨은 조각 없음", not [x for x in os.listdir(s.d) if x.endswith("~")], str(os.listdir(s.d)))
     n0 = len(trash("srv4")); run("c4", "put", s.url("now"), f"{W}/c4/귀한.bin", "--overwrite", *A); ok("끝까지 덮어쓰면 휴지통에 쌓지 않음", rd(s.d + "/귀한.bin") == new and len(trash("srv4")) == n0)
     s.stop()
 

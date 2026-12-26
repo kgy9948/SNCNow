@@ -142,7 +142,7 @@ namespace NowNet
         readonly Vfs _fs;
         /// <summary>쓰기로 연 파일의 가상 경로 (실험실: 다 올린 뒤 SHA-256 기록)</summary>
         public string Virtual;
-        /// <summary>끝까지 받음. 리눅스: Aside = 덮어쓰는 동안 옆에 둔 앞의 파일</summary>
+        /// <summary>끝까지 받음 · 닫힐 때 앞의 파일을 치우거나 돌려놓는 일 (Keep.cs)</summary>
         public bool Complete; internal Action<bool> Closed;
         bool _wrote;
         public LimitedFileStream(Vfs fs, string path, FileMode mode, FileAccess access, FileShare share, int buffer, FileOptions opt = FileOptions.None)

@@ -82,7 +82,8 @@ namespace SNCNow
                 if (!_ready) { _ready = true; var er = _early; _early = null; if (er != null) BeginInvoke(new Action(() => OpenRequest(er))); }   // 창을 만드는 사이에 온 일
                 if (StartInTray) { StartInTray = false; BeginInvoke(new Action(() => { if (!_asked) ToTray(); })); return; }   // 그사이 사용자가 또 켰으면 창을 그대로 둠
                 Warn();
-                if (_note != null) { var n = _note; _note = null; Banner(n, ("닫기", () => Banner(null), false)); }
+                if (!_demo && Roles.Server && ConfigNews()) { }
+                else if (_note != null) { var n = _note; _note = null; Banner(n, ("닫기", () => Banner(null), false)); }
                 else if (!_demo && Roles.Pending) FinishRoles();
                 var url = StartUrl; var page = StartPage; StartUrl = StartPage = null;
                 if (page != null) ShowPage(page);
@@ -92,6 +93,27 @@ namespace SNCNow
                 else if (!_demo) BeginInvoke(new Action(() => CheckPorts()));
             };
         }
+        /// <summary>서버 설정 파일에 생긴 일을 알림. 알린 것이 있으면 true</summary>
+        bool ConfigNews()
+        {
+            if (ServerConfig.Damaged)
+            {
+                Banner(I18n.T("서버 설정 파일이 깨져 서버를 켜지 않았습니다."),
+                    ("자세히…", () => Dialogs.Info(this, I18n.T("서버 설정 파일이 깨져 읽을 수 없습니다. 예비도 없어 서버를 켜지 않았습니다. 깨진 파일은 지우지 않고 server.json.broken 으로도 남겨 두었습니다.") + "\n\n" + I18n.T("새로 시작하면 사용자와 공유 폴더를 다시 만들어야 합니다. 저장한 사이트는 그대로입니다. 깨진 파일은 남겨 둡니다.")), false),
+                    ("새로 시작…", () => { if (!Dialogs.Confirm(this, "새로 시작하면 사용자와 공유 폴더를 다시 만들어야 합니다. 저장한 사이트는 그대로입니다. 깨진 파일은 남겨 둡니다.", "새로 시작", "취소")) return; Banner(null); ServerConfig.StartOver(); Servers.Apply(); RefreshPage(); }, true),
+                    ("설정 폴더 열기", () => Kit.Open(Kit.DataDir), false)); return true;
+            }
+            if (ServerConfig.Notice == "restored")
+            {
+                Banner(I18n.T("서버 설정을 예비로 되살렸습니다. 사용자를 확인해 주세요."), ("사용자 보기", () => { ServerConfig.Notice = null; Banner(null); ShowPage("users"); }, true), ("닫기", () => { ServerConfig.Notice = null; Banner(null); }, false)); return true;
+            }
+            var l = ServerConfig.LostUsers(); if (l.Count == 0) { Kit.Set("lost.checked", true); return false; }
+            var old = OldApps.ServerDir; if (old != null && OldApps.Look(old, null).Users == 0) old = null; void Seen() { Kit.Set("lost.checked", true); Banner(null); }
+            var b = new List<(string, Action, bool)> { ("자세히…", () => Dialogs.Info(this, ServerConfig.LostText(l)), false), ("사용자 만들기…", () => { Seen(); if (EditUser(null)) { ShowPage("users"); RefreshPage(); } }, true) };
+            if (old != null) b.Add(("ServerNow 때의 사용자 가져오기…", () => { Seen(); ImportNow(); }, false));
+            b.Add(("닫기", Seen, false)); Banner(I18n.F("사용자 목록이 비어 있습니다. 전에 로그인하던 이름: {0}", string.Join(", ", l.Take(3)) + (l.Count > 3 ? " …" : "")), b.ToArray()); return true;
+        }
+
         /// <summary>왼쪽 메뉴의 구역 이름</summary>
         void AddHead(string text) => Nav.Items.Add(new TNav.Item { Separator = true, Text = text });
 

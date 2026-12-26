@@ -14,8 +14,8 @@ android {
         minSdk = 26
         targetSdk = 35
         // 새 버전을 낼 때마다 둘 다 올림 (versionCode 가 그대로면 업데이트가 설치되지 않음)
-        versionCode = (findProperty("testCode") as String?)?.toInt() ?: 4
-        versionName = (findProperty("testVersion") as String?) ?: "1.3.1"
+        versionCode = (findProperty("testCode") as String?)?.toInt() ?: 5
+        versionName = (findProperty("testVersion") as String?) ?: "1.3.2"
         // 업데이트 시험에서만: 가짜 릴리스 서버 주소 (배포판은 빈칸 = 실제 주소)
         buildConfigField("String", "UPDATE_BASE", "\"" + ((findProperty("updateBase") as String?) ?: "") + "\"")
     }

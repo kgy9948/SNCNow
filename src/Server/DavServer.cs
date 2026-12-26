@@ -511,9 +511,13 @@ namespace NowNet
             var te = fs.Stat(to);
             if (te != null && !overwrite) { Simple(412); return; }
             if (fs.Stat(fs.Resolve(Vfs.Parent(to.Virtual))) == null) { Simple(409); return; }
-            if (te != null) { if (te.IsDir) fs.Rmdir(to, true); else fs.Delete(to); }
-            if (r.Method == "MOVE") { fs.Rename(vp, to, true); Hub.Event("WebDAV", u.Name, Ip, "이동 " + vp.Virtual + " → " + to.Virtual); }
-            else { CopyTree(fs, vp, to, e); Hub.Event("WebDAV", u.Name, Ip, "복사 " + vp.Virtual + " → " + to.Virtual); }
+            // 덮일 것은 옆으로 치워 두고, 다 되면 휴지통으로 (안 되면 그대로 돌아옴)
+            using (var hold = te != null ? fs.Hold(to) : null)
+            {
+                if (r.Method == "MOVE") fs.Rename(vp, to, false); else CopyTree(fs, vp, to, e);
+                hold?.Commit();
+            }
+            Hub.Event("WebDAV", u.Name, Ip, (r.Method == "MOVE" ? "이동 " : "복사 ") + vp.Virtual + " → " + to.Virtual);
             Head(te != null ? 204 : 201, te != null ? "No Content" : "Created", null, 0);
         }
         static void CopyTree(Vfs fs, VPath from, VPath to, VEntry e)

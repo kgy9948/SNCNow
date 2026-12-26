@@ -354,7 +354,7 @@ class HttpConn(private val sock: Socket) {
             val name = Vfs.safeName(fn) ?: continue
             val target = unique(dir, name)
             if (!Hub.vfs!!.inside(target)) throw HttpError(403, "")
-            val tmp = File(dir, ".${target.name}.snpart")
+            val tmp = File(dir, ".${target.name.take(80)}.${Integer.toHexString(System.identityHashCode(this))}.snpart")
             client.transfer = "↑ " + target.name; client.total = -1; client.done = 0
             var ok = false
             try {
@@ -420,7 +420,7 @@ class HttpConn(private val sock: Socket) {
         entry(sb, f, req.path, true, vfs)
         if (f.isDirectory && depth != "0") {
             val base = if (req.path == "/") "" else req.path
-            f.listFiles()?.forEach { c -> if (vfs.inside(c)) entry(sb, c, "$base/${c.name}", false, vfs) }
+            f.listFiles()?.forEach { c -> if (vfs.inside(c) && !Keep.hidden(c)) entry(sb, c, "$base/${c.name}", false, vfs) }
         }
         sb.append("</D:multistatus>\n")
         send(207, "application/xml; charset=utf-8", sb.toString().toByteArray(Charsets.UTF_8), davHeaders())
@@ -490,15 +490,15 @@ class HttpConn(private val sock: Socket) {
         val parent = f.parentFile
         if (parent == null || !parent.isDirectory) throw HttpError(409, t("상위 폴더가 없음", "parent folder missing"))
         val existed = f.exists()
-        val tmp = File(parent, ".${f.name}.snpart")
+        val tmp = File(parent, ".${f.name.take(80)}.${Integer.toHexString(System.identityHashCode(this))}.snpart")
         client.transfer = "↑ " + f.name; client.total = req.h("content-length")?.toLongOrNull() ?: -1; client.done = 0
         var ok = false
         try {
             FileOutputStream(tmp).use { o -> copy(bodyIn(), o, Long.MAX_VALUE) }
             ok = when (val b = body) { is LimitedIn -> b.done; is ChunkedIn -> b.done; else -> true }
             if (!ok) throw IOException("upload interrupted")
-            if (existed && !f.delete()) { ok = false; throw HttpError(500, t("덮어쓸 수 없음", "cannot overwrite")) }
-            if (!tmp.renameTo(f)) { ok = false; throw HttpError(500, t("저장할 수 없음", "cannot save")) }
+            // 있던 파일은 이 순간에만 바뀜 (먼저 지우지 않음)
+            if (runCatching { Files.move(tmp.toPath(), f.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING) }.isFailure) { ok = false; throw HttpError(500, t("저장할 수 없음", "cannot save")) }
         } finally { if (!ok) tmp.delete() }
         val len = f.length()
         if (len > 0 && Hub.once("up|$ip|${req.path}|$len", 30_000))
@@ -535,14 +535,16 @@ class HttpConn(private val sock: Socket) {
         val overwrite = req.h("overwrite")?.trim()?.uppercase() != "F"
         val existed = Files.exists(d.toPath(), LinkOption.NOFOLLOW_LINKS)
         if (existed) {
+            // 휴대폰 저장소는 대소문자를 가리지 않음: 이름만 다르고 같은 파일이면 덮을 것이 곧 원본
+            if (Files.isSameFile(f.toPath(), d.toPath())) { if (!move || !f.renameTo(d)) throw HttpError(403, t("같은 위치", "same location")); head(201, emptyList(), 0); return }
             if (!overwrite) throw HttpError(412, t("이미 있음", "already exists"))
-            if (!deleteTree(d)) throw HttpError(500, t("덮어쓸 수 없음", "cannot overwrite"))
+            var up = f.parentFile; while (up != null) { if (up.exists() && Files.isSameFile(up.toPath(), d.toPath())) throw HttpError(409, t("원본을 품은 폴더로는 옮길 수 없음", "the target contains the source")); up = up.parentFile }
         }
+        fun work() { if (!move) copyTree(f, d) else if (!f.renameTo(d)) { copyTree(f, d); if (!deleteTree(f)) throw HttpError(500, t("원본을 지울 수 없음", "cannot remove source")) } }
+        if (existed) Keep.replacing(d) { work() } else work()
         if (move) {
-            if (!f.renameTo(d)) { copyTree(f, d); if (!deleteTree(f)) throw HttpError(500, t("원본을 지울 수 없음", "cannot remove source")) }
             Hub.log("upload", t("$who 옮김 ${req.path} → $dp", "$who moved ${req.path} → $dp"))
         } else {
-            copyTree(f, d)
             Hub.log("upload", t("$who 복사 ${req.path} → $dp", "$who copied ${req.path} → $dp"))
         }
         head(if (existed) 204 else 201, emptyList(), 0)

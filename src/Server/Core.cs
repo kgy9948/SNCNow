@@ -106,15 +106,47 @@ namespace NowNet
 
         /// <summary>마지막으로 읽은 때 (감시를 켜기 전에 바뀐 것도 놓치지 않으려고)</summary>
         public static DateTime LoadedUtc;
-        public static ServerConfig Load() => Reload() ?? new ServerConfig();
+        /// <summary>파일이 깨졌는데 예비도 없음: 기본값을 들고 있지만 서버를 켜지도, 파일에 덮어쓰지도 않음 (사용자가 '새로 시작' 을 고를 때까지)</summary>
+        public static bool Damaged { get; private set; }
+        /// <summary>화면에 한 번 알릴 일: restored = 예비로 되살림</summary>
+        public static string Notice { get => Kit.Get("config.notice", ""); set => Kit.Set("config.notice", value ?? ""); }
+        public static string DamagedText => I18n.F("서버 설정 파일을 읽을 수 없습니다 (깨짐). 지금 파일은 그대로 두고 {0} 에도 남겼습니다. 서버는 켜지 않습니다. 새로 시작하려면: syncpier server start-over", FilePath + ".broken");
+        public static ServerConfig Load() { var c = Reload(true); return c ?? new ServerConfig(); }
+        /// <summary>깨진 파일은 .broken 으로 남기고 새로 시작</summary>
+        public static void StartOver() { if (!Damaged) return; if (File.Exists(FilePath)) { File.Copy(FilePath, FilePath + ".broken", true); File.Delete(FilePath); } Damaged = false; new ServerConfig().Save(); Hub.Config = Load(); }
+
+        /// <summary>예비: 사용자가 있는 마지막 설정. 저장할 때마다가 아니라 내용이 달라졌을 때만</summary>
+        static string Good => FilePath + ".good";
+        bool _had;   // 읽었을 때 사용자가 있었음
+        static string Plain(string json) => System.Text.RegularExpressions.Regex.Replace(json, "\"lastLogin\":\\s*\"[^\"]*\"", "");
+
+        /// <summary>1.3.1 까지의 문제로 사용자 목록이 지워졌을 때: 활동 기록에 남은, 전에 로그인하던 이름들. 업데이트한 뒤 한 번만 봄</summary>
+        public static List<string> LostUsers()
+        {
+            var l = new List<string>(); if (Kit.GetBool("lost.checked", false)) return l;
+            try
+            {
+                var f = Path.Combine(Kit.DataDir, "activity.log"); if (Hub.Config.Users.Count > 0 || !File.Exists(f)) return l;
+                using (var rd = new StreamReader(new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete), Encoding.UTF8))
+                {
+                    string line; while ((line = rd.ReadLine()) != null) { var c = line.Split('\t'); if (c.Length >= 5 && c[2].Length > 0 && c[4].StartsWith("로그인") && !c[4].Contains("실패") && !(c[1] == "Web" && c[2] == "admin") && !l.Contains(c[2])) l.Add(c[2]); }
+                }
+            }
+            catch (Exception ex) { Kit.Log("활동 기록 읽기: " + ex.Message); }
+            return l;
+        }
+        public static string LostText(List<string> l) => I18n.F("사용자 목록이 비어 있습니다. 전에 로그인하던 이름: {0}. 직접 지운 것이 아니라면 1.3.1 까지 있던 문제로 지워진 것입니다. 비밀번호는 되살릴 수 없으니 같은 이름으로 다시 만들고 폴더를 골라 주세요. 공유하던 폴더와 파일은 그대로 있습니다.", string.Join(", ", l.Take(8)));
         /// <summary>파일이 없거나 읽지 못하면 null → 돌고 있는 쪽은 쓰던 설정을 그대로 (기본값으로 바꾸면 사용자가 모두 사라진 채 저장될 수 있음)</summary>
-        public static ServerConfig Reload()
+        public static ServerConfig Reload(bool start = false)
         {
             var c = new ServerConfig();
             LoadedUtc = DateTime.UtcNow;
             try
             {
-                var o = SafeFile.ReadJson(FilePath); if (o == null) return null;
+                var o = SafeFile.ReadJson(FilePath, out var how); if (start) Damaged = how == "bad"; if (o == null) return null; Damaged = false;
+                // 사용자를 직접 모두 지웠으면 예비도 지움(Save) → 예비에만 사용자가 있으면 뜻하지 않게 비워진 것
+                if ((MiniJson.Arr(MiniJson.Get(o, "users"))?.Count ?? 0) == 0 && File.Exists(Good)) try { var g = MiniJson.Parse(File.ReadAllText(Good, Encoding.UTF8)); if ((MiniJson.Arr(MiniJson.Get(g, "users"))?.Count ?? 0) > 0) { o = g; how = "spare"; SafeFile.Write(FilePath, MiniJson.Write(g), false); } } catch (Exception ex) { Kit.Log("예비 설정: " + ex.Message); }
+                if (how == "spare") { Kit.Log("서버 설정을 예비로 되살림"); Notice = "restored"; }
                 bool B(string k, bool d) => MiniJson.Bool(o, d, k);
                 int N(string k, int d) => (int)MiniJson.Num(o, d, k);
                 c.On = B("on", false); c.LocalUserName = MiniJson.Str(o, "localUser") ?? "";
@@ -146,6 +178,8 @@ namespace NowNet
                 }
             }
             catch (Exception ex) { Kit.Log("server.json 읽기 실패: " + ex.Message); return null; }
+            c._had = c.Users.Count > 0;
+            if (c._had && !File.Exists(Good)) try { SafeFile.Write(Good, File.ReadAllText(FilePath, Encoding.UTF8), false); } catch (Exception ex) { Kit.Log("예비 설정 저장 실패: " + ex.Message); }   // 업데이트한 뒤 처음 읽었을 때부터 예비가 있게
             return c;
         }
 
@@ -159,7 +193,16 @@ namespace NowNet
                 "users", Users.Select(u => (object)MiniJson.O("name", u.Name, "salt", u.Salt, "hash", u.Hash, "iter", (double)u.Iter, "enabled", u.Enabled, "lastLogin", u.LastLogin, "link", u.LinkHash, "maxKBs", (double)u.MaxKBs, "maxConn", (double)u.MaxConn, "expires", u.Expires, "keys", u.Keys.Select(k => (object)k).ToList(),
                     "mounts", u.Mounts.Select(m => (object)MiniJson.O("name", m.Name, "path", m.Path, "write", m.Write)).ToList())).ToList());
             lock (L)
-                SafeFile.Write(FilePath, MiniJson.Write(o));
+            {
+                if (Damaged) throw new InvalidOperationException(DamagedText);
+                var json = MiniJson.Write(o); SafeFile.Write(FilePath, json);
+                try
+                {
+                    if (Users.Count == 0) { if (_had) File.Delete(Good); }
+                    else { _had = true; if (!File.Exists(Good) || Plain(File.ReadAllText(Good, Encoding.UTF8)) != Plain(json)) SafeFile.Write(Good, json, false); }
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Kit.Log("예비 설정 저장 실패: " + ex.Message); }
+            }
         }
 
         public User Find(string name) => Users.FirstOrDefault(u => string.Equals(u.Name, name, StringComparison.OrdinalIgnoreCase));

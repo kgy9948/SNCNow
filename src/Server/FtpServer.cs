@@ -453,6 +453,8 @@ namespace NowNet
                 try
                 {
                     using (var d = OpenData()) { n = Copy(d, f, true); CloseData(d); }
+                    // FTP 는 끝과 끊김이 같은 모양: 프로그램이 죽었으면 명령 연결도 함께 닫혀 있음
+                    if (Keep.Guarding(f)) { Thread.Sleep(60); if (_sock.Poll(0, SelectMode.SelectRead) && _sock.Available == 0) throw new IOException("client gone"); }
                     f.Flush(); Vfs.Finish(f);
                     Reply(226, "Transfer complete.");
                     Hub.Event("FTP", _userName, PeerIp, (append || rest > 0 ? "이어 올리기 " : "업로드 ") + vp.Virtual + " (" + SftpServer.Fmt(n) + ")");

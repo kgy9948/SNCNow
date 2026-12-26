@@ -33,7 +33,19 @@ class E2eActivity : Activity() {
             }
             return
         }
+        // 덮어쓰다 끊김: --es safe "받기 주소,올리기 주소" (한 번 끊는 다리를 거친 주소). 서버의 /big.bin 을 받고 /up.bin 에 올림
+        intent.getStringExtra("safe")?.let { s -> thread { try { safe(s.split(',').map { Uri.parse(it) }, pw) } catch (e: Throwable) { Log.w("E2E", "FAIL", e) }; Log.i("E2E", "DONE") }; return }
         thread { urls.forEach { one(Uri.parse(it), pw, root) }; Log.i("E2E", "DONE") }
+    }
+
+    private fun safe(us: List<Uri>, pw: String) {
+        val T = com.namulabs.sncnow.client.Transfers; val dir = File(getExternalFilesDir(null), "safe").apply { deleteRecursively(); mkdirs() }; val f = File(dir, "big.bin"); f.writeText("OLD".repeat(5000)); val old = UpdateCore.sha256(f)
+        fun site(u: Uri) = Site(name = "safe " + u.port, proto = u.scheme!!, host = u.host!!, port = u.port, user = u.userInfo ?: "", passEnc = Crypto.encrypt(pw))
+        fun go(what: String) { val j = T.jobs.last(); fun wait() { while (!j.finished) Thread.sleep(50) }; wait(); Log.i("E2E", "$what 1: ${j.state} ${j.error ?: ""}"); if (what == "down") Log.i("E2E", if (UpdateCore.sha256(f) == old) "OK 끊겨도 있던 파일 그대로" else "FAIL 있던 파일이 바뀜"); if (j.state.name == "FAILED") { T.retry(j); Thread.sleep(200); wait() }; Log.i("E2E", "$what 2: ${j.state} ${j.error ?: ""}") }
+        T.applyAll = com.namulabs.sncnow.client.Clash.OVERWRITE; val a = site(us[0]); val it0 = Remotes.connect(a).use { it.stat("/big.bin")!! }
+        T.download(a, "/", listOf(it0), com.namulabs.sncnow.client.FileDir(dir)); go("down"); Log.i("E2E", "SHA down ${UpdateCore.sha256(f)} ${dir.list()!!.toList()}")
+        T.applyAll = com.namulabs.sncnow.client.Clash.OVERWRITE; val src = File(dir, "up.bin").also { f.copyTo(it) }
+        T.uploadFiles(site(us[1]), "/", listOf(com.namulabs.sncnow.client.Src(Uri.fromFile(src), "up.bin", src.length(), src.lastModified()))); go("up")
     }
 
     private fun one(u: Uri, pw: String, root: String) {

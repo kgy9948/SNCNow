@@ -29,6 +29,9 @@ interface LocalFile {
     /** append = 이어 쓰기, 아니면 처음부터 (기존 내용 지움) */
     fun open(append: Boolean): OutputStream
     fun setMtime(ms: Long) {}
+    fun delete() {}
+    /** 다 받은 이 임시 파일을 old 자리에 (그때까지 old 는 그대로). 새 파일을 돌려줌 */
+    fun replace(old: LocalFile): LocalFile
 }
 
 class FileDir(val dir: File) : LocalDir {
@@ -49,6 +52,12 @@ class FileDir(val dir: File) : LocalDir {
         override val size get() = f.length()
         override val mtime get() = f.lastModified()
         override fun open(append: Boolean): OutputStream = FileOutputStream(f, append)
+        override fun delete() { f.delete() }
+        override fun replace(old: LocalFile): LocalFile {
+            val to = (old as FileF).f
+            if (runCatching { java.nio.file.Files.move(f.toPath(), to.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING) }.isFailure) { f.inputStream().use { i -> FileOutputStream(to).use { o -> i.copyTo(o) } }; f.delete() }   // 다른 앱이 만든 파일이라 이름을 못 바꾸면: 내용은 이미 다 있으므로 옮겨 씀
+            return old
+        }
         override fun setMtime(ms: Long) { if (ms > 0) try { f.setLastModified(ms) } catch (_: Exception) {} }
     }
 }
@@ -79,6 +88,13 @@ class SafDir(private val ctx: Context, val doc: DocumentFile) : LocalDir {
             val modes = if (append) listOf("wa") else listOf("wt", "rwt", "w")
             for (m in modes) try { ctx.contentResolver.openOutputStream(d.uri, m)?.let { return it } } catch (_: Exception) {}
             throw RemoteException(t("파일을 열 수 없습니다: ", "Cannot open file: ") + name)
+        }
+        override fun delete() { try { d.delete() } catch (_: Exception) {} }
+        /** SAF 에는 한 번에 바꿔 끼우는 방법이 없어, 다 받은 뒤 있던 파일에 옮겨 씀. 옮기다 멈춰도 임시 파일에 전부 남음 */
+        override fun replace(old: LocalFile): LocalFile {
+            ctx.contentResolver.openInputStream(d.uri)!!.use { i -> old.open(false).use { o -> i.copyTo(o, 256 * 1024) } }
+            if (old.size == size || old.size <= 0) delete()
+            return old
         }
     }
 }
@@ -111,8 +127,8 @@ object Locals {
 }
 
 /** 올릴 파일 하나 */
-class Src(val uri: Uri, val name: String, val size: Long, val mtime: Long) {
-    fun open(ctx: Context): InputStream = ctx.contentResolver.openInputStream(uri) ?: throw RemoteException(t("파일을 열 수 없습니다: ", "Cannot open file: ") + name)
+class Src(val uri: Uri?, val name: String, val size: Long, val mtime: Long, private val opener: (() -> InputStream)? = null) {
+    fun open(ctx: Context?): InputStream = opener?.invoke() ?: ctx!!.contentResolver.openInputStream(uri!!) ?: throw RemoteException(t("파일을 열 수 없습니다: ", "Cannot open file: ") + name)
 
     companion object {
         fun of(ctx: Context, uri: Uri): Src {

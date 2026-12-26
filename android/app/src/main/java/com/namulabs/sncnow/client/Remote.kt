@@ -14,7 +14,7 @@ import javax.net.ssl.SSLHandshakeException
 import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.X509TrustManager
 
-data class RItem(val name: String, val isDir: Boolean, val size: Long, val mtime: Long /* ms UTC, 0 = 모름 */)
+data class RItem(val name: String, val isDir: Boolean, val size: Long, val mtime: Long /* ms UTC, 0 = 모름 */, val link: Boolean = false /* 다른 것을 가리킴: 지울 때는 링크만, 폴더째 받을 때는 따라가지 않음 */)
 
 class RemoteException(msg: String, cause: Throwable? = null) : Exception(msg, cause)
 
@@ -98,7 +98,7 @@ object Remotes {
     fun deleteRecursive(r: Remote, path: String, rmdir: (String) -> Unit, rm: (String) -> Unit) {
         for (c in r.list(path)) {
             val cp = RPath.join(path, c.name)
-            if (c.isDir) deleteRecursive(r, cp, rmdir, rm) else rm(cp)
+            if (c.isDir && !c.link) deleteRecursive(r, cp, rmdir, rm) else rm(cp)
         }
         rmdir(path)
     }

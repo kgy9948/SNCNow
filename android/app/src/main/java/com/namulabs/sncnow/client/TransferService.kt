@@ -22,6 +22,7 @@ import androidx.core.app.ServiceCompat
 class TransferService : Service() {
     private val h = Handler(Looper.getMainLooper())
     private var started = false
+    private var last = 0
     private var before: Set<Job> = emptySet()   // 이번에 시작하기 전에 이미 끝난 것 (완료 알림 셈에서 뺌)
     private val tick = object : Runnable {
         override fun run() {
@@ -43,6 +44,7 @@ class TransferService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        last = startId
         if (intent?.action == ACTION_CANCEL) Transfers.cancelAll()
         if (Build.VERSION.SDK_INT >= 26) nm().createNotificationChannel(NotificationChannel(CH, t("파일 전송", "File transfers"), NotificationManager.IMPORTANCE_LOW))
         val type = if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0
@@ -62,7 +64,9 @@ class TransferService : Service() {
         val js = Transfers.jobs.toList().filter { it !in before }
         Labs.notifyDone(this, js.count { it.state == JState.DONE }, js.count { it.state == JState.FAILED })
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
-        stopSelf()
+        // 끝나는 순간에 새 전송이 시작됐으면 그 시작까지 멈추지 않게 (멈추면 Android 가 앱을 죽임)
+        stopSelf(last)
+        if (Transfers.activeCount > 0) Transfers.kick()
     }
 
     override fun onDestroy() { h.removeCallbacks(tick); running = false; Labs.release(); super.onDestroy() }

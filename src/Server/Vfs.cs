@@ -156,7 +156,7 @@ namespace NowNet
         /// <summary>a 가 폴더 b 안에 있나</summary>
         public bool Within(VPath a, VPath b) => !a.IsRoot && (b.IsRoot || a.Local.StartsWith(b.Local.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar, PathCmp));
 
-        /// <summary>올리기가 끝까지 됨 (리눅스: 덮어쓰기 전의 파일을 이제 치워도 됨)</summary>
+        /// <summary>올리기가 끝까지 됨: 덮어쓰기 전의 파일을 이제 치워도 됨</summary>
         public static void Finish(FileStream f) { if (f is LimitedFileStream l) l.Complete = true; }
 
         // ───────── 조회 ─────────
@@ -221,6 +221,7 @@ namespace NowNet
                 {
                     if (!en.MoveNext()) break;
                     var i = en.Current;
+                    if (i.Name.EndsWith(Keep.Ext)) continue;   // 덮어쓰는 동안 옆에 둔 앞의 파일
                     if ((i.Attributes & FileAttributes.Hidden) != 0 && (i.Attributes & FileAttributes.System) != 0) continue;  // $RECYCLE.BIN 등
                     if (hide && ((i.Attributes & FileAttributes.Hidden) != 0 || i.Name.StartsWith("."))) continue;   // 실험실: 숨김 파일 감추기
                     e = FromFs(i, i.Name, p);
@@ -257,7 +258,14 @@ namespace NowNet
 #if LINUX
             return Guarded(p, mode, read);
 #else
-            try { return new LimitedFileStream(this, p.Local, mode, read ? FileAccess.ReadWrite : FileAccess.Write, FileShare.ReadWrite | FileShare.Delete, 1) { Virtual = p.Virtual }; }
+            LimitedFileStream Open(string at, FileMode m) => new LimitedFileStream(this, at, m, read ? FileAccess.ReadWrite : FileAccess.Write, FileShare.ReadWrite | FileShare.Delete, 1) { Virtual = p.Virtual };
+            try
+            {
+                var i = new FileInfo(p.Local); bool there = i.Exists && i.Length > 0;
+                if (there && (mode == FileMode.Create || mode == FileMode.Truncate)) return Keep.Over(i.FullName, UserName, Open);   // 다 받을 때까지 앞의 파일을 지킴
+                return there && mode != FileMode.CreateNew ? Keep.Again(i.FullName, () => Open(p.Local, mode)) : Open(p.Local, mode);
+            }
+            catch (VfsException) { throw; }
             catch (Exception ex) { throw VfsException.From(ex); }
 #endif
         }
@@ -299,6 +307,9 @@ namespace NowNet
 #endif
         }
 
+        /// <summary>덮일 파일 · 폴더를 잠깐 옆으로 (Keep.Hold)</summary>
+        internal Keep.Hold Hold(VPath p) { NeedWrite(p); try { return new Keep.Hold(p.Local); } catch (Exception ex) { throw VfsException.From(ex); } }
+
         /// <summary>같은 마운트 안에서만 (다른 마운트로는 복사 후 삭제)</summary>
         public void Rename(VPath from, VPath to, bool overwrite)
         {
@@ -312,14 +323,17 @@ namespace NowNet
             if (!sameName && (Directory.Exists(to.Local) || File.Exists(to.Local)))
             {
                 if (!overwrite || isDir || Directory.Exists(to.Local)) throw new VfsException(VErr.Exists, "Already exists");
-                Delete(to);
+                if ((File.GetAttributes(to.Local) & FileAttributes.ReadOnly) != 0) File.SetAttributes(to.Local, File.GetAttributes(to.Local) & ~FileAttributes.ReadOnly);
+                // 옮기기가 안 되면 있던 파일이 그대로 돌아옴
+                try { using (var h = new Keep.Hold(to.Local)) { MoveFile(from, to); h.Commit(); } } catch (Exception ex) { throw VfsException.From(ex); }
+                return;
             }
             try
             {
                 if (from.Mount != to.Mount && !string.Equals(Path.GetPathRoot(from.Local), Path.GetPathRoot(to.Local), StringComparison.OrdinalIgnoreCase))
                 {
                     if (isDir) throw new VfsException(VErr.Failure, "Cannot move a directory to another drive");
-                    File.Copy(from.Local, to.Local, overwrite); File.Delete(from.Local);
+                    MoveFile(from, to);
                 }
                 else if (isDir) Directory.Move(from.Local, to.Local);
                 else File.Move(from.Local, to.Local);
@@ -327,6 +341,16 @@ namespace NowNet
             catch (Exception ex) { throw VfsException.From(ex); }
 #endif
         }
+
+#if !LINUX
+        /// <summary>파일 하나를 새 이름으로 (다른 드라이브면 다 복사된 뒤에 원본을 지움)</summary>
+        static void MoveFile(VPath from, VPath to)
+        {
+            if (string.Equals(Path.GetPathRoot(from.Local), Path.GetPathRoot(to.Local), StringComparison.OrdinalIgnoreCase)) { File.Move(from.Local, to.Local); return; }
+            try { File.Copy(from.Local, to.Local, false); } catch { try { File.Delete(to.Local); } catch { } throw; }
+            File.Delete(from.Local);
+        }
+#endif
 
         public void SetTimes(VPath p, DateTime? mtimeUtc, DateTime? atimeUtc)
         {

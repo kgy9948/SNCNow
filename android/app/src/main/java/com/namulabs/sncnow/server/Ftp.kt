@@ -85,6 +85,12 @@ class FtpSession(private val sock: Socket, private val srv: FtpServer) {
     private var rnfr: File? = null
     private var pasv: ServerSocket? = null
 
+    /** 상대 프로그램이 끊고 갔는지 */
+    private fun gone(): Boolean {
+        Thread.sleep(60)
+        val t = sock.soTimeout
+        return try { sock.soTimeout = 1; ins.mark(1); val b = ins.read(); ins.reset(); b < 0 } catch (_: SocketTimeoutException) { false } catch (_: IOException) { true } finally { runCatching { sock.soTimeout = t } }
+    }
     private fun reply(s: String) { out.write((s + "\r\n").toByteArray(Charsets.UTF_8)); out.flush() }
 
     fun run() {
@@ -256,7 +262,7 @@ class FtpSession(private val sock: Socket, private val srv: FtpServer) {
         val f = r.second
         if (!f.exists()) { reply("550 Not found"); return }
         if (cmd == "MLSD" && !f.isDirectory) { reply("501 Not a directory"); return }
-        val files = if (f.isDirectory) (f.listFiles() ?: emptyArray()).filter { vfs().inside(it) }.sortedBy { it.name.lowercase() } else listOf(f)
+        val files = if (f.isDirectory) (f.listFiles() ?: emptyArray()).filter { vfs().inside(it) && !Keep.hidden(it) }.sortedBy { it.name.lowercase() } else listOf(f)
         val w = canWrite()
         val text = StringBuilder()
         for (c in files) {
@@ -302,7 +308,9 @@ class FtpSession(private val sock: Socket, private val srv: FtpServer) {
         reply("150 Ready to receive ${f.name}")
         client.transfer = "↑ " + f.name; client.total = -1; client.done = 0
         var ok = false
+        var keep: Keep.Rec? = null
         try {
+            keep = if (append || off > 0) Keep.resume(f) else Keep.over(f)   // 다 받을 때까지 앞의 파일을 지킴
             RandomAccessFile(f, "rw").use { raf ->
                 when {
                     append -> raf.seek(raf.length())
@@ -315,9 +323,11 @@ class FtpSession(private val sock: Socket, private val srv: FtpServer) {
                 }
                 pump(CountIn(d.getInputStream(), Hub.recv), o)
             }
+            if (keep != null && gone()) throw IOException("client gone")   // FTP 는 끝과 끊김이 같은 모양: 프로그램이 죽었으면 명령 연결도 닫혀 있음
             ok = true
+            Keep.done(keep)
             reply("226 Transfer complete")
-        } catch (e: IOException) { reply("426 Transfer aborted") } finally { runCatching { d.close() }; client.transfer = null }
+        } catch (e: IOException) { Keep.cut(keep); runCatching { reply("426 Transfer aborted") } } finally { runCatching { d.close() }; client.transfer = null }
         if (ok) Hub.log("upload", t("$who 올림 ${r.first} (${Hub.fmtSize(f.length())})", "$who uploaded ${r.first} (${Hub.fmtSize(f.length())})"))
     }
 

@@ -18,7 +18,7 @@ namespace NowNet
 
         /// <summary>'SyncPier server serve': 스위치가 꺼져 있어도 이 프로세스에서는 켬</summary>
         public static bool Force;
-        public static bool On => Roles.Server && (Force || Hub.Config.On);
+        public static bool On => Roles.Server && !ServerConfig.Damaged && (Force || Hub.Config.On);
 
         static bool Want(IListener l, out int port)
         {
@@ -45,6 +45,7 @@ namespace NowNet
             if (Background.Attached) { Changed?.Invoke(); return; }   // 뒤에서 도는 서버가 server.json 을 보고 스스로 바꿈
             lock (typeof(Servers))
             {
+                if (On && !_recovered) { _recovered = true; Keep.Recover(); }
                 Throttle.ApplyProcess();
                 foreach (var l in All)
                 {
@@ -67,10 +68,11 @@ namespace NowNet
         }
         static bool NeedsRestart(IListener l) => (l == Dav && Dav.Tls != Hub.Config.DavTls) || (l == Web && Web.Tls != Hub.Config.WebTls) || (l == Now && Now.LocalOnly == Hub.Config.Now);
 
+        static bool _recovered;
         public static void StopAll()
         {
             if (Background.Attached) { Changed?.Invoke(); return; }   // 켜 둔 것은 뒤쪽 서버의 것
-            lock (typeof(Servers)) { foreach (var l in All) if (l.Running) l.Stop(); Discovery.Stop(); LocalLink.Serving(false); PortFile.Remove("syncpier"); }
+            lock (typeof(Servers)) { foreach (var l in All) if (l.Running) l.Stop(); Discovery.Stop(); LocalLink.Serving(false); Keep.SettleAll(); PortFile.Remove("syncpier"); }
             try { Upnp.RemoveAll(); } catch (Exception ex) { Kit.Log("UPnP 닫기 실패: " + ex.Message); }   // 끝낼 때 공유기에 연 포트도 닫음
             Changed?.Invoke();
         }

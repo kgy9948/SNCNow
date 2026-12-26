@@ -61,6 +61,7 @@ object Servers {
         val c = Hub.cfg
         val errs = ArrayList<String>()
         Hub.vfs = Vfs(root)
+        Keep.recover()
         if (!root.isDirectory) errs.add(t("공유 폴더를 열 수 없습니다: ", "Cannot open the shared folder: ") + root.path)
         if (c.dav) runCatching { HttpServer(c.davPort).also { it.start(); http = it }; Hub.davRunning = true }
             .onFailure { errs.add(t("WebDAV · 웹 (포트 ${c.davPort}) 을 켜지 못함: ", "Could not start WebDAV/Web on port ${c.davPort}: ") + it.message) }

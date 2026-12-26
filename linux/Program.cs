@@ -36,7 +36,7 @@ namespace SNCNow
             {
                 if (cmd == "server")
                 {
-                    if (a.Count == 0) return Roles.Server ? Status() : RoleOff(true); cmd = a[0].ToLowerInvariant(); a.RemoveAt(0); if (cmd is "on" or "off") return Roles.Server ? Power(cmd == "on") : RoleOff(true); if (!ServerVerbs.Contains(cmd) && cmd is not ("lab" or "labs")) { Cli.Err(I18n.F("알 수 없는 명령: {0}", "server " + cmd)); return 2; }
+                    if (a.Count == 0) return Roles.Server ? Status() : RoleOff(true); cmd = a[0].ToLowerInvariant(); a.RemoveAt(0); if (cmd == "start-over") { if (!ServerConfig.Damaged) { Cli.Out("설정 파일은 멀쩡합니다. 아무것도 하지 않았습니다."); return 0; } if (!Cli.Confirm("깨진 설정은 .broken 으로 남겨 두고 새로 시작할까요? 사용자를 다시 만들어야 합니다.")) return 1; ServerConfig.StartOver(); Cli.Out("새로 시작했습니다."); return 0; } if (cmd is "on" or "off") return Roles.Server ? Power(cmd == "on") : RoleOff(true); if (!ServerVerbs.Contains(cmd) && cmd is not ("lab" or "labs")) { Cli.Err(I18n.F("알 수 없는 명령: {0}", "server " + cmd)); return 2; }
                 }
                 if (ServerVerbs.Contains(cmd) && !Roles.Server) return cmd == "background" ? 0 : RoleOff(true); if (ClientVerbs.Contains(cmd) && !Roles.Client) return RoleOff(false);
                 switch (cmd)

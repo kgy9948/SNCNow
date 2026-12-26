@@ -87,7 +87,7 @@ class FtpRemote private constructor(private val c: FTPClient) : Remote {
     }
     private inline fun <T> io(f: () -> T): T = try { f() } catch (e: RemoteException) { throw e } catch (e: IOException) { throw RemoteException(Remotes.friendly(e), e) }
 
-    private fun item(f: FTPFile) = RItem(f.name, f.isDirectory, f.size.coerceAtLeast(0), f.timestamp?.timeInMillis ?: 0)
+    private fun item(f: FTPFile) = RItem(f.name, f.isDirectory, f.size.coerceAtLeast(0), f.timestamp?.timeInMillis ?: 0, f.isSymbolicLink)
 
     override fun list(path: String): List<RItem> = io {
         val files = if (mlsd) c.mlistDir(path) else {

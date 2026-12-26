@@ -44,12 +44,16 @@ class Job(
     @Volatile var active: Remote? = null
     /** 이 작업이 만든 (덜 받은) 파일 — 다시 시도하면 이어받기 */
     @Volatile var partial = false
+    /** 정해 둔 자리 ('새 이름으로' 를 다시 시도해도 같은 곳에) · 있던 것을 덮어쓰는 중 · 다 받을 때까지 쓰는 임시 파일 */
+    internal var target: String? = null; internal var over = false; internal var tmp: LocalFile? = null
     val eta get() = if (speed > 0 && size > 0) (size - done) / speed else -1
     val finished get() = state == JState.DONE || state == JState.SKIPPED || state == JState.CANCELLED || state == JState.FAILED
 }
 
 object Transfers {
     private lateinit var app: Context
+    /** 이번에 받은 이름: 대소문자만 다른 두 파일이 이 휴대폰(구별하지 않음)에서 서로 덮지 않게 */
+    private val made = java.util.concurrent.ConcurrentHashMap<String, String>()
     val jobs = mutableStateListOf<Job>()
     private val ids = AtomicLong(1)
     private val lock = Object()
@@ -90,7 +94,7 @@ object Transfers {
     fun cancel(j: Job) {
         if (j.finished) return
         j.cancelled = true
-        if (j.state == JState.QUEUED) j.state = JState.CANCELLED
+        if (j.state == JState.QUEUED) { j.state = JState.CANCELLED; if (j.tmp != null) { j.tmp!!.delete(); j.tmp = null; j.partial = false } }
         j.active?.abort()
         question?.let { if (it.job === j) it.answer(Clash.SKIP, false) }
     }
@@ -135,7 +139,7 @@ object Transfers {
                 } catch (e: Throwable) {
                     // 오류 · 취소 뒤의 연결은 상태를 알 수 없으므로 버림
                     conns.remove(j.site.id)?.let { try { it.close() } catch (_: Exception) {} }
-                    if (j.cancelled) j.state = JState.CANCELLED
+                    if (j.cancelled) { j.state = JState.CANCELLED; if (j.tmp != null) { j.tmp!!.delete(); j.tmp = null; j.partial = false } }
                     else { j.error = if (e is Exception) Remotes.friendly(e) else e.toString(); j.state = JState.FAILED }
                 } finally { j.active = null; j.speed = 0 }
             }
@@ -143,7 +147,7 @@ object Transfers {
             conns.values.forEach { try { it.close() } catch (_: Exception) {} }
             synchronized(lock) {
                 workers--
-                if (workers == 0 && jobs.none { it.state == JState.QUEUED }) applyAll = null
+                if (workers == 0 && jobs.none { it.state == JState.QUEUED }) { applyAll = null; made.clear() }
             }
             // 일하는 동안 새로 들어온 작업
             if (jobs.any { it.state == JState.QUEUED }) kick()
@@ -181,6 +185,7 @@ object Transfers {
             val d = Dir(name)
             for (c in r.list(path).sortedBy { it.name.lowercase() }) {
                 val cp = RPath.join(path, c.name)
+                if (c.isDir && c.link) continue
                 if (c.isDir) d.subs.add(scan(cp, c.name)) else d.files.add(cp to c)
             }
             return d
@@ -259,62 +264,88 @@ object Transfers {
     }
     private fun sameSkip(j: Job) { j.state = JState.SKIPPED; j.note = t("같은 파일입니다", "It's the same file") }
 
-    private fun downloadFile(j: Job, r: Remote) {
+    internal fun downloadFile(j: Job, r: Remote) {
         val dir = j.localDir!!
-        var name = j.name
         var offset = 0L
-        val ex = dir.find(name)
-        if (ex != null) {
-            val exSize = ex.size
-            val c = if (j.partial && r.canResumeDownload) Clash.RESUME else decide(j, fmtSize(exSize) + (if (ex.mtime > 0) " · " + java.text.DateFormat.getDateTimeInstance().format(ex.mtime) else ""))
-            when (c) {
-                Clash.SKIP -> { j.state = JState.SKIPPED; return }
-                Clash.NEWER -> if (j.mtime in 1..ex.mtime) { j.state = JState.SKIPPED; return }
-                Clash.RESUME -> if (r.canResumeDownload) {
-                    if (exSize == j.size) { j.done = j.size; j.state = JState.SKIPPED; j.note = t("이미 다 받음", "Already complete"); return }
-                    if (exSize < j.size) offset = exSize
-                }
-                Clash.RENAME -> name = newName(name) { dir.find(it) != null }
-                else -> {}
-            }
+        var out: LocalFile? = null
+        if (j.partial && r.canResumeDownload) {   // 끊긴 뒤 다시: 우리가 만든 것에만 이어서 (있던 파일에 이어 붙이지 않게)
+            out = j.tmp ?: dir.find(j.target!!)
+            val have = out?.size ?: 0
+            if (out != null && (j.size <= 0 || have <= j.size)) offset = have
         }
-        if (name == j.name && ex != null && sameFile(j, ex.path)) { sameSkip(j); return }
-        val f = if (name == j.name && ex != null) ex else dir.create(name)
+        if (out == null) {
+            var name = j.name
+            val first = made.putIfAbsent(dir.label + "/" + name.lowercase(), j.site.id + j.remote)
+            val ex = dir.find(name)
+            if (first != null && first != j.site.id + j.remote) name = newName(name) { dir.find(it) != null || made.containsKey(dir.label + "/" + it.lowercase()) }.also { made[dir.label + "/" + it.lowercase()] = j.site.id + j.remote }
+            else if (ex != null) {
+                val exSize = ex.size
+                when (decide(j, fmtSize(exSize) + (if (ex.mtime > 0) " · " + java.text.DateFormat.getDateTimeInstance().format(ex.mtime) else ""))) {
+                    Clash.SKIP -> { j.state = JState.SKIPPED; return }
+                    Clash.NEWER -> if (j.mtime in 1..ex.mtime) { j.state = JState.SKIPPED; return }
+                    Clash.RESUME -> if (r.canResumeDownload) {
+                        if (exSize == j.size) { j.done = j.size; j.state = JState.SKIPPED; j.note = t("이미 다 받음", "Already complete"); return }
+                        if (exSize < j.size) { offset = exSize; out = ex }
+                    }
+                    Clash.RENAME -> name = newName(name) { dir.find(it) != null }
+                    else -> {}
+                }
+            }
+            j.target = name
+            if (name == j.name && ex != null) {
+                if (sameFile(j, ex.path)) { sameSkip(j); return }
+                if (out == null) { out = dir.create("$name.${j.id}.syncpart"); j.tmp = out; j.over = true }   // 있던 파일은 다 받은 뒤에 바꿈
+            }
+            if (out == null) out = dir.create(name)
+        }
         j.done = offset
-        j.partial = true
-        f.open(offset > 0).use { out ->
+        out.open(offset > 0).use { o ->
+            j.partial = true
             val p = progress(j)
-            try { r.download(j.remote, out, offset, p) } finally { flush(j) }
+            try { r.download(j.remote, o, offset, p) } finally { flush(j) }
         }
         if (j.cancelled) throw Cancelled()
+        var f: LocalFile = out
+        if (j.tmp != null) {
+            if (j.size > 0 && out.size != j.size) throw RemoteException(t("받은 크기가 다릅니다. 다시 시도하세요.", "The received size is different. Try again."))
+            val old = dir.find(j.target!!)
+            f = if (old != null) out.replace(old) else { val n = dir.create(j.target!!); out.replace(n) }
+            j.tmp = null
+        }
         j.partial = false
         f.setMtime(j.mtime)
         if (j.size <= 0 || j.done > j.size) j.size = j.done
     }
 
-    private fun uploadFile(j: Job, r: Remote) {
+    internal fun uploadFile(j: Job, r: Remote) {
         val s = j.src!!
-        var path = j.remote
+        var path = j.target ?: j.remote
         var offset = 0L
-        val ex = r.stat(path)
-        if (ex != null) {
-            if (ex.isDir) throw RemoteException(t("같은 이름의 폴더가 있습니다.", "A folder has the same name."))
-            val c = if (j.partial && r.canResumeUpload) Clash.RESUME else decide(j, fmtSize(ex.size) + (if (ex.mtime > 0) " · " + java.text.DateFormat.getDateTimeInstance().format(ex.mtime) else ""))
-            when (c) {
-                Clash.SKIP -> { j.state = JState.SKIPPED; return }
-                Clash.NEWER -> if (s.mtime in 1..ex.mtime) { j.state = JState.SKIPPED; return }
-                Clash.RESUME -> if (r.canResumeUpload && s.size >= 0) {
-                    if (ex.size == s.size) { j.done = s.size; j.state = JState.SKIPPED; j.note = t("이미 다 올림", "Already complete"); return }
-                    if (ex.size < s.size) offset = ex.size
+        if (j.partial) {
+            // 끊긴 뒤 다시: 새로 만들던 파일이면 있는 만큼 이어서, 덮어쓰던 것이면 처음부터 (서버에 있는 것이 앞의 파일일 수 있음)
+            if (!j.over && r.canResumeUpload && s.size >= 0) r.stat(path)?.let { if (!it.isDir && it.size <= minOf(s.size, j.done)) offset = it.size }
+        } else {
+            val ex = r.stat(path)
+            if (ex != null) {
+                if (ex.isDir) throw RemoteException(t("같은 이름의 폴더가 있습니다.", "A folder has the same name."))
+                when (decide(j, fmtSize(ex.size) + (if (ex.mtime > 0) " · " + java.text.DateFormat.getDateTimeInstance().format(ex.mtime) else ""))) {
+                    Clash.SKIP -> { j.state = JState.SKIPPED; return }
+                    Clash.NEWER -> if (s.mtime in 1..ex.mtime) { j.state = JState.SKIPPED; return }
+                    Clash.RESUME -> if (r.canResumeUpload && s.size >= 0) {
+                        if (ex.size == s.size) { j.done = s.size; j.state = JState.SKIPPED; j.note = t("이미 다 올림", "Already complete"); return }
+                        if (ex.size < s.size) offset = ex.size
+                    }
+                    Clash.OVERWRITE -> if (sameFile(j, s.uri?.let { Locals.fileOf(it) }) || (j.site.local && s.size == ex.size && kotlin.math.abs(s.mtime - ex.mtime) < 2000)) { sameSkip(j); return }
+                    Clash.RENAME -> { val dir = RPath.parent(path); val names = r.list(dir).map { it.name }.toSet(); path = RPath.join(dir, newName(j.name) { it in names }) }
+                    else -> {}
                 }
-                Clash.OVERWRITE -> if (sameFile(j, Locals.fileOf(s.uri)) || (j.site.local && s.size == ex.size && kotlin.math.abs(s.mtime - ex.mtime) < 2000)) { sameSkip(j); return }
-                Clash.RENAME -> { val dir = RPath.parent(path); val names = r.list(dir).map { it.name }.toSet(); path = RPath.join(dir, newName(j.name) { it in names }) }
-                else -> {}
+                j.over = path == j.remote && offset == 0L
             }
+            j.target = path
         }
         j.done = offset
-        j.partial = true
-        s.open(app).use { ins ->
+        s.open(if (this::app.isInitialized) app else null).use { ins ->
+            j.partial = true
             val p = progress(j)
             try { r.upload(ins, path, offset, s.size, s.mtime, p) } finally { flush(j) }
         }

@@ -26,6 +26,7 @@ class App : Application() {
         Roles.init(this)          // 서버 알림 채널 · 부팅 수신기도 여기서 (서버를 쓸 때만)
         Store.init(this)
         Transfers.init(this)
+        com.namulabs.sncnow.server.Keep.journal = java.io.File(filesDir, "aside")
         Labs.init(this)
         Updater.init(this)
         Upnp.init(this)
