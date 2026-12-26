@@ -45,7 +45,7 @@ namespace NowNet
             }
             finally
             {
-                foreach (var o in _h.Values) CloseHandle(o);
+                foreach (var o in _h.Values) CloseHandle(o, false);
                 _h.Clear();
             }
         }
@@ -73,6 +73,10 @@ namespace NowNet
 
         static uint Perm(VEntry e)
         {
+            if (e.Link) return 0xA1FFu;
+#if LINUX
+            if (e.Mode != 0) return (e.IsDir ? 0x4000u : 0x8000u) | e.Mode & 0x1FF & (e.Locked ? ~0x92u : ~0u);
+#endif
             uint p = e.IsDir ? 0x4000u | (e.ReadOnly ? 0x16Du : 0x1EDu) : 0x8000u | (e.ReadOnly ? 0x124u : 0x1A4u); // 555/755 · 444/644
             return p;
         }
@@ -87,7 +91,7 @@ namespace NowNet
         static string LongName(VEntry e)
         {
             var p = Perm(e);
-            var sb = new StringBuilder(e.IsDir ? "d" : "-");
+            var sb = new StringBuilder(e.Link ? "l" : e.IsDir ? "d" : "-");
             string rwx = "rwxrwxrwx";
             for (int i = 0; i < 9; i++) sb.Append((p & (1u << (8 - i))) != 0 ? rwx[i] : '-');
             var t = e.MTime.ToLocalTime();
@@ -117,15 +121,20 @@ namespace NowNet
                 if (f != null) f.Flush();
                 _fs.SetTimes(p, a.M, a.A);
             }
+#if LINUX
+            if (a.Perm.HasValue && p.CanWrite && !p.IsMountRoot) { _fs.SetMode(p, a.Perm.Value); return; }
+#endif
             if (a.Perm.HasValue && (a.Perm.Value & 0x4000) == 0 && p.CanWrite && !p.IsMountRoot) _fs.SetReadOnly(p, (a.Perm.Value & 0x80) == 0);
         }
 
         string NewHandle(object o) { var k = (++_hn).ToString(); _h[k] = o; return k; }
 
-        void CloseHandle(object o)
+        /// <summary>done = 클라이언트가 닫음. 아니면 연결이 끊겨 치우는 것</summary>
+        void CloseHandle(object o, bool done = true)
         {
             if (o is FH f)
             {
+                if (done) Vfs.Finish(f.F);
                 try { f.F.Dispose(); } catch { }
                 if (f.Wrote) Hub.Event("SFTP", _user, _ep, "업로드 " + f.P.Virtual + " (" + Fmt(f.Bytes) + ")");
                 else if (f.Read && f.Bytes > 0) Hub.Event("SFTP", _user, _ep, "다운로드 " + f.P.Virtual + " (" + Fmt(f.Bytes) + ")");
@@ -164,6 +173,7 @@ namespace NowNet
                             var p = _fs.Resolve(r.Text());
                             var e = _fs.Stat(p);
                             if (e == null) { Status(id, NO_SUCH_FILE); break; }
+                            if (type == STAT) e.Link = false;
                             var w = new SshWriter(ATTRS).U32(id); Attrs(w, e); SendRaw(w); break;
                         }
                     case FSTAT:
@@ -172,7 +182,7 @@ namespace NowNet
                             var p = o is FH fh ? fh.P : (o as DH)?.P;
                             if (p == null) { Status(id, FAILURE, "invalid handle"); break; }
                             if (o is FH f2) f2.F.Flush();
-                            var e = _fs.Stat(p);
+                            var e = _fs.Stat(p); if (e != null) e.Link = false;
                             var w = new SshWriter(ATTRS).U32(id); Attrs(w, e); SendRaw(w); break;
                         }
                     case SETSTAT:
@@ -216,7 +226,17 @@ namespace NowNet
                             var a = _fs.Resolve(r.Text()); var b = _fs.Resolve(r.Text());
                             _fs.Rename(a, b, false); Status(id, OK); Hub.Event("SFTP", _user, _ep, "이름 변경 " + a.Virtual + " → " + b.Virtual); break;
                         }
-                    case READLINK: case SYMLINK: Status(id, UNSUPPORTED); break;
+#if LINUX
+                    case READLINK:
+                        {
+                            var t = _fs.LinkText(_fs.Resolve(r.Text())); if (t == null) { Status(id, NO_SUCH_FILE); break; }
+                            SendRaw(new SshWriter(NAME).U32(id).U32(1).Str(t).Str(t).U32(0)); break;
+                        }
+                    case SYMLINK:
+#else
+                    case READLINK: case SYMLINK:
+#endif
+                    Status(id, UNSUPPORTED); break;
                     case EXTENDED: Extended(id, r); break;
                     default: Status(id, UNSUPPORTED); break;
                 }

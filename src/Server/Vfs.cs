@@ -4,6 +4,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+#if LINUX
+using NowKit;
+#endif
 
 namespace NowNet
 {
@@ -27,6 +30,11 @@ namespace NowNet
                 case VfsException v: return v;
                 case FileNotFoundException _: case DirectoryNotFoundException _: return new VfsException(VErr.NoSuchFile, "No such file");
                 case UnauthorizedAccessException _: return new VfsException(VErr.Denied, "Permission denied");
+#if LINUX
+                case IOException io when (io.HResult & 0xFFFF) == 17: return new VfsException(VErr.Exists, "Already exists");
+                case IOException io when (io.HResult & 0xFFFF) == 39: return new VfsException(VErr.NotEmpty, "Directory not empty");
+                case IOException io when (io.HResult & 0xFFFF) is 28 or 122: return new VfsException(VErr.Failure, "No space left on device");
+#endif
                 case IOException io when (io.HResult & 0xFFFF) == 80 || (io.HResult & 0xFFFF) == 183: return new VfsException(VErr.Exists, "Already exists");
                 case IOException io when (io.HResult & 0xFFFF) == 145: return new VfsException(VErr.NotEmpty, "Directory not empty");
                 case IOException io when (io.HResult & 0xFFFF) == 32 || (io.HResult & 0xFFFF) == 33: return new VfsException(VErr.Denied, "File is in use");
@@ -41,6 +49,8 @@ namespace NowNet
         public bool IsDir, ReadOnly;
         public long Size;
         public DateTime MTime, ATime, CTime;   // UTC
+        /// <summary>리눅스: 실제 권한 (0 = 모름) · 읽기 전용으로 내준 폴더</summary>
+        public uint Mode; public bool Locked, Link;
     }
 
     /// <summary>가상 경로를 해석한 결과</summary>
@@ -55,7 +65,7 @@ namespace NowNet
         public string Name => Virtual == "/" ? "/" : Virtual.Substring(Virtual.LastIndexOf('/') + 1);
     }
 
-    public sealed class Vfs
+    public sealed partial class Vfs
     {
         public readonly List<Mount> Mounts;
         public Vfs(IEnumerable<Mount> m) { Mounts = m.Where(x => !string.IsNullOrEmpty(x.Path)).ToList(); }
@@ -64,9 +74,11 @@ namespace NowNet
         public readonly Bucket UpBucket = new Bucket(), DownBucket = new Bucket();
         bool Single => Mounts.Count == 1;
 
+#if !LINUX
         static readonly HashSet<string> Reserved = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         { "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9", "CONIN$", "CONOUT$" };
         static readonly char[] Bad = { '\\', ':', '*', '?', '"', '<', '>', '|', '\0' };
+#endif
 
         /// <summary>"a/../b//c/." → "/b/c" (루트 위로는 못 올라감)</summary>
         public static string Normalize(string p, string cwd = "/")
@@ -90,12 +102,16 @@ namespace NowNet
         {
             var v = Normalize(path, cwd);
             var segs = v == "/" ? new string[0] : v.Substring(1).Split('/');
+#if LINUX
+            if (v.IndexOf('\0') >= 0) throw new VfsException(VErr.Denied, "Invalid character in name");
+#else
             foreach (var s in segs)
             {
                 if (s.IndexOfAny(Bad) >= 0 || s.Any(c => c < 32)) throw new VfsException(VErr.Denied, "Invalid character in name: " + s);
                 var bare = s.Split('.')[0].TrimEnd(' ');
                 if (Reserved.Contains(bare)) throw new VfsException(VErr.Denied, "Reserved name: " + s);
             }
+#endif
             if (Mounts.Count == 0) throw new VfsException(VErr.Denied, "No shared folders");
             Mount m; int skip;
             if (Single) { m = Mounts[0]; skip = 0; }
@@ -106,19 +122,50 @@ namespace NowNet
                 if (m == null) throw new VfsException(VErr.NoSuchFile, "No such path: " + v);
                 skip = 1;
             }
+#if LINUX
+            var root = Nix.NoSlash(Path.GetFullPath(m.Path));
+            string local = segs.Length > skip ? (root == "/" ? "" : root) + "/" + string.Join("/", segs.Skip(skip)) : root;
+            if (!Inside(root, local)) throw new VfsException(VErr.Denied, "Link leads outside of the shared folder");
+#else
             var root = Path.GetFullPath(m.Path).TrimEnd('\\');
             if (root.Length == 2 && root[1] == ':') root += "\\"; // "D:" → "D:\"
             string local = segs.Length > skip ? Path.GetFullPath(Path.Combine(root, string.Join("\\", segs.Skip(skip)))) : root;
             var rootSep = root.EndsWith("\\") ? root : root + "\\";
             if (!local.Equals(root, StringComparison.OrdinalIgnoreCase) && !local.StartsWith(rootSep, StringComparison.OrdinalIgnoreCase))
                 throw new VfsException(VErr.Denied, "Outside of the shared folders");
+#endif
             return new VPath { Virtual = v, Mount = m, Local = local, IsMountRoot = segs.Length == skip };
         }
+
+        /// <summary>이름의 대소문자를 가리지 않는 Windows 와 가리는 리눅스</summary>
+#if LINUX
+        internal const StringComparison PathCmp = StringComparison.Ordinal;
+#else
+        internal const StringComparison PathCmp = StringComparison.OrdinalIgnoreCase;
+#endif
+        /// <summary>디스크의 같은 파일 · 폴더인가 (대소문자만 다른 이름도)</summary>
+        public bool Same(VPath a, VPath b)
+        {
+            if (a.IsRoot || b.IsRoot) return a.IsRoot && b.IsRoot; if (string.Equals(a.Local, b.Local, PathCmp)) return true;
+#if LINUX
+            return Nix.Stat(a.Local) is { } x && Nix.Stat(b.Local) is { } y && x.Ino == y.Ino && x.Dev == y.Dev && (x.IsDir || string.Equals(a.Local, b.Local, StringComparison.OrdinalIgnoreCase));   // 대소문자를 가리지 않는 디스크. 하드 링크는 서로 다른 파일로 침
+#else
+            return false;
+#endif
+        }
+        /// <summary>a 가 폴더 b 안에 있나</summary>
+        public bool Within(VPath a, VPath b) => !a.IsRoot && (b.IsRoot || a.Local.StartsWith(b.Local.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar, PathCmp));
+
+        /// <summary>올리기가 끝까지 됨 (리눅스: 덮어쓰기 전의 파일을 이제 치워도 됨)</summary>
+        public static void Finish(FileStream f) { if (f is LimitedFileStream l) l.Complete = true; }
 
         // ───────── 조회 ─────────
         public VEntry Stat(VPath p)
         {
             if (p.IsRoot) return new VEntry { Name = "/", IsDir = true, ReadOnly = true, MTime = DateTime.UtcNow, ATime = DateTime.UtcNow, CTime = DateTime.UtcNow };
+#if LINUX
+            return Entry(p.Local, p.IsMountRoot && !Single ? p.Mount.Name : Path.GetFileName(p.Local), p);
+#else
             try
             {
                 var d = new DirectoryInfo(p.Local);
@@ -128,8 +175,10 @@ namespace NowNet
                 return null;
             }
             catch (Exception ex) { throw VfsException.From(ex); }
+#endif
         }
 
+#if !LINUX
         static VEntry FromFs(FileSystemInfo i, string name, VPath p)
         {
             var e = new VEntry { Name = name, IsDir = i is DirectoryInfo, MTime = i.LastWriteTimeUtc, ATime = i.LastAccessTimeUtc, CTime = i.CreationTimeUtc };
@@ -137,6 +186,7 @@ namespace NowNet
             if (p != null && !p.CanWrite) e.ReadOnly = true;
             return e;
         }
+#endif
 
         public IEnumerable<VEntry> List(VPath p)
         {
@@ -150,6 +200,9 @@ namespace NowNet
                 }
                 yield break;
             }
+#if LINUX
+            foreach (var e in Items(p)) yield return e;
+#else
             DirectoryInfo d;
             IEnumerable<FileSystemInfo> items;
             try
@@ -176,6 +229,7 @@ namespace NowNet
                 catch (IOException) { continue; }
                 yield return e;
             }
+#endif
         }
 
         // ───────── 쓰기 ─────────
@@ -189,6 +243,9 @@ namespace NowNet
         public FileStream OpenRead(VPath p)
         {
             if (p.IsRoot || Directory.Exists(p.Local)) throw new VfsException(VErr.IsDir, "Is a directory");
+#if LINUX
+            if (Nix.Stat(p.Local, true) is { IsReg: false }) throw new VfsException(VErr.Denied, "Not a regular file");   // 파이프 · 장치를 열면 멈춤
+#endif
             try { return new LimitedFileStream(this, p.Local, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1, FileOptions.SequentialScan); }
             catch (Exception ex) { throw VfsException.From(ex); }
         }
@@ -197,8 +254,12 @@ namespace NowNet
         {
             NeedWrite(p);
             if (Directory.Exists(p.Local)) throw new VfsException(VErr.IsDir, "Is a directory");
+#if LINUX
+            return Guarded(p, mode, read);
+#else
             try { return new LimitedFileStream(this, p.Local, mode, read ? FileAccess.ReadWrite : FileAccess.Write, FileShare.ReadWrite | FileShare.Delete, 1) { Virtual = p.Virtual }; }
             catch (Exception ex) { throw VfsException.From(ex); }
+#endif
         }
 
         public void Mkdir(VPath p)
@@ -213,6 +274,9 @@ namespace NowNet
             NeedWrite(p);
             if (!Directory.Exists(p.Local)) throw new VfsException(File.Exists(p.Local) ? VErr.NotDir : VErr.NoSuchFile, "Not a directory");
             // 빈 폴더는 그냥 지우고, 안에 든 것과 함께 지울 때만 휴지통으로 (설정 › 보안 › 휴지통)
+#if LINUX
+            NotThroughLink(p); if (Nix.Stat(p.Local) is { IsLink: true }) { try { Remove(p); } catch (Exception ex) { throw VfsException.From(ex); } return; }   // 링크는 링크만
+#endif
             if (recursive && Hub.Config.Recycle && Directory.EnumerateFileSystemEntries(p.Local).Any() && Recycle.Send(p.Local)) return;
             try { Directory.Delete(p.Local, recursive); } catch (Exception ex) { throw VfsException.From(ex); }
         }
@@ -220,7 +284,9 @@ namespace NowNet
         public void Delete(VPath p)
         {
             NeedWrite(p);
-            if (Directory.Exists(p.Local)) throw new VfsException(VErr.IsDir, "Is a directory");
+#if LINUX
+            if (Nix.Stat(p.Local) is { IsDir: true }) throw new VfsException(VErr.IsDir, "Is a directory"); if (Nix.Stat(p.Local) == null) throw new VfsException(VErr.NoSuchFile, "No such file"); NotThroughLink(p); try { Remove(p); } catch (Exception ex) { throw VfsException.From(ex); }
+#else
             if (!File.Exists(p.Local)) throw new VfsException(VErr.NoSuchFile, "No such file");
             try
             {
@@ -230,12 +296,16 @@ namespace NowNet
                 File.Delete(p.Local);
             }
             catch (Exception ex) { throw VfsException.From(ex); }
+#endif
         }
 
         /// <summary>같은 마운트 안에서만 (다른 마운트로는 복사 후 삭제)</summary>
         public void Rename(VPath from, VPath to, bool overwrite)
         {
             NeedWrite(from); NeedWrite(to);
+#if LINUX
+            Move(from, to, overwrite);
+#else
             bool isDir = Directory.Exists(from.Local);
             if (!isDir && !File.Exists(from.Local)) throw new VfsException(VErr.NoSuchFile, "No such file");
             bool sameName = string.Equals(from.Local, to.Local, StringComparison.OrdinalIgnoreCase);
@@ -255,6 +325,7 @@ namespace NowNet
                 else File.Move(from.Local, to.Local);
             }
             catch (Exception ex) { throw VfsException.From(ex); }
+#endif
         }
 
         public void SetTimes(VPath p, DateTime? mtimeUtc, DateTime? atimeUtc)
@@ -282,15 +353,19 @@ namespace NowNet
             try
             {
                 if (!File.Exists(p.Local)) return;
+#if LINUX
+                SetMode(p, (Nix.Stat(p.Local, true)?.Mode ?? 0x1A4) & 0x1FF & ~0x92u | (ro ? 0u : 0x80u));
+#else
                 var a = File.GetAttributes(p.Local);
                 File.SetAttributes(p.Local, ro ? a | FileAttributes.ReadOnly : a & ~FileAttributes.ReadOnly);
+#endif
             }
             catch (Exception ex) { throw VfsException.From(ex); }
         }
 
         public void Truncate(VPath p, long size)
         {
-            using (var f = OpenWrite(p, FileMode.Open)) f.SetLength(size);
+            using (var f = OpenWrite(p, FileMode.Open)) { f.SetLength(size); Finish(f); }
         }
 
         /// <summary>디스크 남은 공간 (가상 루트면 첫 마운트 기준)</summary>
@@ -298,7 +373,12 @@ namespace NowNet
         {
             try
             {
+#if LINUX
+                var d = new DriveInfo(p.Local ?? Mounts[0].Path);
+#else
                 var d = new DriveInfo(Path.GetPathRoot(p.Local ?? Mounts[0].Path));
+#endif
+
                 return (d.TotalSize, d.AvailableFreeSpace);
             }
             catch { return (0, 0); }

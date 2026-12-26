@@ -14,6 +14,8 @@ namespace SncClient
     {
         public string Name;
         public bool IsDir, ReadOnly;
+        /// <summary>다른 것을 가리키는 링크 (IsDir = 폴더를 가리킴). 지울 때는 링크만, 통째로 받을 때는 따라가지 않음</summary>
+        public bool Link;
         public long Size;
         public DateTime MTime;   // UTC (모르면 MinValue)
     }
@@ -89,7 +91,11 @@ namespace SncClient
         static readonly byte[] Entropy = Encoding.ASCII.GetBytes("ClientNow.site.v1");
 
         public static string ProtoLabel(string p) => p == "sftp" ? "SFTP" : p == "ftp" ? "FTP" : p == "ftpes" ? "FTPS (명시적)" : p == "ftps" ? "FTPS (암묵적)" : p == "dav" ? "WebDAV" : p == "davs" ? "WebDAV (HTTPS)" : p == "now" ? "NOW 고속 연결" : p == "smb" ? "SMB (Windows 공유)" : p;
-        public static readonly string[] Protos = { "now", "sftp", "ftp", "ftpes", "ftps", "dav", "davs", "smb" };
+        public static readonly string[] Protos = { "now", "sftp", "ftp", "ftpes", "ftps", "dav", "davs",
+#if !LINUX
+            "smb"
+#endif
+        };
 
         public string Url => (Proto == "smb" ? "\\\\" + Host + (Path.Length > 0 ? "\\" + Path.Trim('\\', '/').Replace('/', '\\') : "") :
             Proto + "://" + (User.Length > 0 ? Uri.EscapeDataString(User) + "@" : "") + Host + (Port > 0 && Port != DefaultPort(Proto) ? ":" + Port : "") + (Path.Length > 0 ? "/" + Path.TrimStart('/') : ""));
@@ -182,8 +188,7 @@ namespace SncClient
             var All = new List<Site>();
             try
             {
-                if (!File.Exists(path)) return All;
-                foreach (var o in MiniJson.Arr(MiniJson.Parse(File.ReadAllText(path, Encoding.UTF8))) ?? new List<object>())
+                foreach (var o in MiniJson.Arr(NowNet.SafeFile.ReadJson(path)) ?? new List<object>())
                     All.Add(new Site
                     {
                         Name = MiniJson.Str(o, "name") ?? "", Proto = MiniJson.Str(o, "proto") ?? "sftp", Host = MiniJson.Str(o, "host") ?? "", User = MiniJson.Str(o, "user") ?? "",
@@ -198,8 +203,7 @@ namespace SncClient
         {
             var a = All.Where(s => !s.Auto).Select(s => (object)MiniJson.O("name", s.Name, "proto", s.Proto, "host", s.Host, "user", s.User, "path", s.Path, "local", s.LocalPath, "port", (double)s.Port,
                 "pass", s.SavePass ? s.PassEnc : "", "savePass", s.SavePass, "parallel", (double)s.Parallel, "link", s.Link, "key", s.KeyFile)).ToList();
-            Directory.CreateDirectory(Kit.DataDir);
-            File.WriteAllText(FilePath, MiniJson.Write(a), new UTF8Encoding(false));
+            NowNet.SafeFile.Write(FilePath, MiniJson.Write(a));
             try { _loaded = File.GetLastWriteTimeUtc(FilePath); } catch { }
         }
         /// <summary>이 PC 의 서버 (켜져 있을 때만, 아니면 null)</summary>
@@ -229,7 +233,7 @@ namespace SncClient
     {
         static string FilePath => Path.Combine(Kit.DataDir, "trusted.json");
         static Dictionary<string, object> _m;
-        static Dictionary<string, object> M { get { if (_m == null) { try { _m = File.Exists(FilePath) ? MiniJson.Obj(MiniJson.Parse(File.ReadAllText(FilePath))) : null; } catch { } _m = _m ?? new Dictionary<string, object>(); } return _m; } }
+        static Dictionary<string, object> M { get { if (_m == null) { try { _m = MiniJson.Obj(NowNet.SafeFile.ReadJson(FilePath)); } catch { } _m = _m ?? new Dictionary<string, object>(); } return _m; } }
         /// <summary>인증서 지문 — ServerNow 설정 화면에 보이는 것과 같은 형식 (SHA-256, AA:BB:…)</summary>
         public static string TlsFp(System.Security.Cryptography.X509Certificates.X509Certificate c)
         {
@@ -239,7 +243,7 @@ namespace SncClient
         public static string Get(string key) { lock (M) return M.TryGetValue(key, out var v) ? v as string : null; }
         public static void Set(string key, string fp)
         {
-            lock (M) { M[key] = fp; Directory.CreateDirectory(Kit.DataDir); File.WriteAllText(FilePath, MiniJson.Write(M), new UTF8Encoding(false)); }
+            lock (M) { M[key] = fp; Write(); }
         }
 
         /// <summary>화면 예시용 (파일에 쓰지 않음)</summary>
@@ -247,8 +251,9 @@ namespace SncClient
         public static List<KeyValuePair<string, string>> All() { lock (M) return M.Select(kv => new KeyValuePair<string, string>(kv.Key, kv.Value as string ?? "")).OrderBy(kv => kv.Key).ToList(); }
         public static bool Remove(string key)
         {
-            lock (M) { if (!M.Remove(key)) return false; Directory.CreateDirectory(Kit.DataDir); File.WriteAllText(FilePath, MiniJson.Write(M), new UTF8Encoding(false)); return true; }
+            lock (M) { if (!M.Remove(key)) return false; Write(); return true; }
         }
+        static void Write() => NowNet.SafeFile.Write(FilePath, MiniJson.Write(M));
 
         /// <summary>UI · CLI 가 정함: (서버, 지문, 바뀌었는지) → 받아들일지</summary>
         public static Func<string, string, bool, bool> Ask = (host, fp, changed) => false;
@@ -313,6 +318,10 @@ namespace SncClient
             catch (AggregateException ae) { c.Close(); throw ae.GetBaseException(); }
             var s = c.Client;
             s.SendBufferSize = s.ReceiveBufferSize = 4 << 20;
+#if LINUX
+            // 말없이 사라진 서버(잠든 노트북 · 바뀐 망)를 80초쯤 뒤에 알아챔
+            s.SetSocketOption(System.Net.Sockets.SocketOptionLevel.Socket, System.Net.Sockets.SocketOptionName.KeepAlive, true); s.SetSocketOption(System.Net.Sockets.SocketOptionLevel.Tcp, System.Net.Sockets.SocketOptionName.TcpKeepAliveTime, 30); s.SetSocketOption(System.Net.Sockets.SocketOptionLevel.Tcp, System.Net.Sockets.SocketOptionName.TcpKeepAliveInterval, 10); s.SetSocketOption(System.Net.Sockets.SocketOptionLevel.Tcp, System.Net.Sockets.SocketOptionName.TcpKeepAliveRetryCount, 5);
+#endif
             return s;
         }
     }

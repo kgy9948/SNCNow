@@ -12,6 +12,7 @@
 
 ## 시작하기
 1. [설치 파일](../../releases/latest)을 받아 실행합니다 (설치 없이 쓰려면 Portable.zip).
+   - 리눅스(시험판) · Linux (test version): `SyncPier-<버전>-linux-<x64|arm64>.AppImage` · `.deb` · `.rpm` · `.pkg.tar.zst` · `.tar.gz` — [linux/README.md](linux/README.md)
 2. 무엇으로 쓸지 고릅니다. ServerNow · ClientNow 를 쓰고 있었다면 묻는 대신 설정을 가져와 쓰던 앱에 맞춥니다. 복사만 하고 옛 앱의 파일은 바꾸지 않습니다.
 3. 폴더를 내주려면 **서버 켜기** → 사용자와 폴더를 정합니다. 다른 서버에 접속하려면 **새 연결** 또는 **네트워크에서 찾기**.
 

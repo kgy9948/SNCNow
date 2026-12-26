@@ -254,7 +254,7 @@ namespace NowNet
             r["_read"] = true;
             using (f)
             {
-                if (total >= 0 && f.Length != total && off == 0 && trunc) { try { f.SetLength(total); } catch { } }  // 미리 크기를 잡아 조각화 줄임
+                if (n == 0 && total >= 0 && f.Length != total && off == 0 && trunc) { try { f.SetLength(total); } catch { } }  // 여러 연결로 나눠 받을 자리. 한 연결로 받을 때는 잡지 않음: 끊겼을 때 크기가 곧 받은 만큼이 되게
                 f.Position = off;
                 var buf = new byte[1 << 20];
                 while (n > 0)
@@ -263,6 +263,7 @@ namespace NowNet
                     if (k <= 0) throw new EndOfStreamException();
                     f.Write(buf, 0, k); n -= k; _sess.Up += k;
                 }
+                Vfs.Finish(f);
             }
             long m = L(r, "m", 0);
             if (m > 0 && B(r, "last")) try { _fs.SetTimes(vp, FromMs(m), null); } catch { }

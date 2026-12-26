@@ -220,7 +220,11 @@ namespace SncClient
         }
         static byte[] RsaSign(RSAParameters prm, string alg, byte[] data)
         {
+#if LINUX
+            using (var rsa = RSA.Create())
+#else
             using (var rsa = new RSACng())
+#endif
             {
                 rsa.ImportParameters(prm);
                 var s = rsa.SignData(data, alg == "rsa-sha2-512" ? HashAlgorithmName.SHA512 : HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
@@ -252,13 +256,23 @@ namespace SncClient
         /// <summary>Windows OpenSSH ssh-agent (\\.\pipe\openssh-ssh-agent)</summary>
         public static class Agent
         {
+#if LINUX
+            static string Sock => Environment.GetEnvironmentVariable("SSH_AUTH_SOCK"); public static bool Present => !string.IsNullOrEmpty(Sock) && File.Exists(Sock);
+#else
             const string Pipe = "openssh-ssh-agent";
             public static bool Present { get { try { return File.Exists(@"\\.\pipe\" + Pipe); } catch { return false; } } }
+#endif
             static byte[] Call(byte[] req)
             {
+#if LINUX
+                using (var so = new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.Unix, System.Net.Sockets.SocketType.Stream, 0) { ReceiveTimeout = 60000 })
+                {
+                    so.Connect(new System.Net.Sockets.UnixDomainSocketEndPoint(Sock)); using var p = new System.Net.Sockets.NetworkStream(so);
+#else
                 using (var p = new NamedPipeClientStream(".", Pipe, PipeDirection.InOut))
                 {
                     p.Connect(1500);
+#endif
                     var len = new SshWriter().U32((uint)req.Length).Bytes(req).ToArray();
                     p.Write(len, 0, len.Length); p.Flush();
                     var h = ReadN(p, 4); int n = h[0] << 24 | h[1] << 16 | h[2] << 8 | h[3];

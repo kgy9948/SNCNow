@@ -208,8 +208,12 @@ namespace SncClient
                 }, n, ct);
             }
             catch { try { File.Delete(tmp); } catch { } throw; }
+#if LINUX
+            NowKit.Nix.Rename(tmp, localFile);
+#else
             if (File.Exists(localFile)) { File.SetAttributes(localFile, FileAttributes.Normal); File.Delete(localFile); }
             File.Move(tmp, localFile);
+#endif
             main.Log("down", path, size);
         }
 

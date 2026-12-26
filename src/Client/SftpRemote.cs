@@ -241,7 +241,7 @@ namespace SncClient
             uint f = r.U32();
             if ((f & 1) != 0) it.Size = (long)r.U64();
             if ((f & 2) != 0) { r.U32(); r.U32(); }
-            if ((f & 4) != 0) { uint perm = r.U32(); it.IsDir = (perm & 0xF000) == 0x4000; it.ReadOnly = (perm & 0x80) == 0; }
+            if ((f & 4) != 0) { uint perm = r.U32(); it.IsDir = (perm & 0xF000) == 0x4000; it.Link = (perm & 0xF000) == 0xA000; it.ReadOnly = (perm & 0x80) == 0; }
             if ((f & 8) != 0) { r.U32(); it.MTime = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(r.U32()); }
             if ((f & 0x80000000) != 0) { uint n = r.U32(); for (int i = 0; i < n; i++) { r.Str(); r.Str(); } }
             return it;
@@ -270,7 +270,7 @@ namespace SncClient
                         var it = ReadAttrs(r, name);
                         if (name == "." || name == "..") continue;
                         res.Add(it);
-                        if (longname.StartsWith("l")) links.Add(it);
+                        if (it.Link || longname.StartsWith("l")) { it.Link = true; links.Add(it); }
                     }
                 }
             }

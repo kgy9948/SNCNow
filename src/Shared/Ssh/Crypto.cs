@@ -126,7 +126,11 @@ namespace NowNet.Ssh
         public byte[] Blob;     // "ssh-rsa" e n
         public static HostKey LoadOrCreate(string path)
         {
+#if LINUX
+            var rsa = RSA.Create(3072);
+#else
             var rsa = new RSACryptoServiceProvider(3072, new CspParameters { Flags = CspProviderFlags.CreateEphemeralKey }) { PersistKeyInCsp = false };
+#endif
             if (File.Exists(path)) rsa.FromXmlString(Encoding.UTF8.GetString(Unprotect(File.ReadAllBytes(path))));
             else { Directory.CreateDirectory(Path.GetDirectoryName(path)); File.WriteAllBytes(path, Protect(Encoding.UTF8.GetBytes(rsa.ToXmlString(true)))); }
             return From(rsa);

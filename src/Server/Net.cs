@@ -63,7 +63,7 @@ namespace NowNet
                 {
                     if (ni.OperationalStatus != OperationalStatus.Up || ni.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
                     var d = (ni.Description + " " + ni.Name).ToLowerInvariant();
-                    if (d.Contains("virtual") || d.Contains("vmware") || d.Contains("hyper-v") || d.Contains("vethernet") || d.Contains("wsl") || d.Contains("tap-") || d.Contains("bluetooth")) continue;
+                    if (d.Contains("virtual") || d.Contains("vmware") || d.Contains("hyper-v") || d.Contains("vethernet") || d.Contains("wsl") || d.Contains("tap-") || d.Contains("bluetooth") || d.Contains("docker") || d.Contains("virbr") || d.Contains("veth") || d.Contains("br-")) continue;
                     var p = ni.GetIPProperties();
                     bool gw = p.GatewayAddresses.Any(g => g.Address.AddressFamily == AddressFamily.InterNetwork && !g.Address.Equals(IPAddress.Any));
                     foreach (var a in p.UnicastAddresses)

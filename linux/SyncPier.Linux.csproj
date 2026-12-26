@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- 리눅스 판 (x64 · arm64). 서버 · 전송 · 명령줄은 ../src 와 같은 파일, 화면과 시스템에 닿는 곳은 linux/. 만들기: bash NowKit/Linux/build.sh SNCNow -->
+  <PropertyGroup><NowApp>SyncPier</NowApp><NowCmd>syncpier</NowCmd><NowWin>../SyncPier.csproj</NowWin></PropertyGroup>
+  <Import Project="Kit/NowKit.props" />
+  <PropertyGroup>
+    <RootNamespace>SNCNow</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <UseSystemResourceKeys>false</UseSystemResourceKeys>
+    <NoWarn>$(NoWarn);SYSLIB0041;SYSLIB0057;SYSLIB0060;SYSLIB0021;SYSLIB0039;CA2022</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../src/BootScene.cs;../src/Shared/NowProto.cs;../src/Shared/Roles.cs;../src/Shared/SafeFile.cs;../src/Shared/Ssh/*.cs" LinkBase="Shared" />
+    <Compile Include="../src/Server/*.cs" Exclude="../src/Server/MainForm.Server.cs;../src/Server/Sys.cs;../src/Server/Admin.cs" LinkBase="Shared/Server" />
+    <Compile Include="../src/Client/*.cs" Exclude="../src/Client/MainForm.Files.cs;../src/Client/SmbRemote.cs" LinkBase="Shared/Client" />
+    <EmbeddedResource Include="../src/i18n_en.tsv" LogicalName="i18n_en.tsv" />
+    <EmbeddedResource Include="../src/web/index.html" LogicalName="web.index.html" />
+  </ItemGroup>
+</Project>

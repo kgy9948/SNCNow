@@ -14,16 +14,25 @@ namespace NowNet
     public static class LocalLink
     {
         static readonly object L = new object();
+#if LINUX
+        const DataProtectionScope Scope = DataProtectionScope.LocalMachine;   // 나만 열 수 있는 폴더의 파일. 열쇠고리를 쓰면 켤 때마다 암호를 물을 수 있음
+#else
+        const DataProtectionScope Scope = DataProtectionScope.CurrentUser;
+#endif
         static string FilePath => Path.Combine(Kit.DataDir, "local-link.dat");
         static string _tok; static DateTime _at;
+#if LINUX
+        static IDisposable _serving;
+#else
         static Mutex _serving;
+#endif
 
         static string Read()
         {
             if (!File.Exists(FilePath)) return null;
             var at = File.GetLastWriteTimeUtc(FilePath);
             if (_tok != null && at == _at) return _tok;
-            _tok = Encoding.ASCII.GetString(ProtectedData.Unprotect(File.ReadAllBytes(FilePath), null, DataProtectionScope.CurrentUser)); _at = at;
+            _tok = Encoding.ASCII.GetString(ProtectedData.Unprotect(File.ReadAllBytes(FilePath), null, Scope)); _at = at;
             return _tok;
         }
 
@@ -38,7 +47,7 @@ namespace NowNet
                 {
                     var b = new byte[32]; using (var g = RandomNumberGenerator.Create()) g.GetBytes(b);
                     var t = "loc1." + Convert.ToBase64String(b).TrimEnd('=').Replace('+', '-').Replace('/', '_');
-                    File.WriteAllBytes(FilePath, ProtectedData.Protect(Encoding.ASCII.GetBytes(t), null, DataProtectionScope.CurrentUser));
+                    File.WriteAllBytes(FilePath, ProtectedData.Protect(Encoding.ASCII.GetBytes(t), null, Scope));
                     _tok = t; _at = File.GetLastWriteTimeUtc(FilePath); SaveHash(t);
                     return t;
                 }
@@ -75,7 +84,13 @@ namespace NowNet
         {
             lock (L)
             {
-                if (on && _serving == null) { try { _serving = new Mutex(false, Scoped("server")); } catch { } }
+                if (on && _serving == null) { 
+#if LINUX
+                    _serving = RunLock.Hold(Scoped("server"));
+#else
+                    try { _serving = new Mutex(false, Scoped("server")); } catch { }
+#endif
+                }
                 else if (!on && _serving != null) { _serving.Dispose(); _serving = null; }
             }
         }
@@ -86,9 +101,13 @@ namespace NowNet
             get
             {
                 if (_serving != null || Background.Attached || Background.Up) return true;
+#if LINUX
+                return RunLock.Held(Scoped("server"));
+#else
                 try { if (Mutex.TryOpenExisting(Scoped("server"), out var m)) { m.Dispose(); return true; } return false; }
                 catch (UnauthorizedAccessException) { return true; }   // 관리자 권한으로 켠 서버
                 catch { return false; }
+#endif
             }
         }
 

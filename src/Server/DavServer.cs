@@ -488,6 +488,7 @@ namespace NowNet
                 if (start > 0) f.Position = start;
                 var buf = new byte[256 * 1024]; int k;
                 while ((k = ReadBody(buf, 0, buf.Length)) > 0) { f.Write(buf, 0, k); n += k; _sess.Up += k; }
+                Vfs.Finish(f);
             }
             if (n > 0 || existed == null) Hub.Event("WebDAV", u.Name, Ip, "업로드 " + vp.Virtual + " (" + SftpServer.Fmt(n) + ")");
             var e = fs.Stat(vp);
@@ -504,6 +505,9 @@ namespace NowNet
             bool overwrite = !string.Equals(r["Overwrite"], "F", StringComparison.OrdinalIgnoreCase);
             var e = fs.Stat(vp);
             if (e == null) { Simple(404); return; }
+            // 자기 자신 · 자기 안 · 자기를 품은 폴더로: 아래에서 대상을 먼저 지우므로 원본까지 사라짐. 대소문자만 바꾸는 이름 바꾸기는 그대로 넘김
+            if (fs.Same(vp, to)) { if (r.Method == "MOVE" && vp.Local != to.Local) { fs.Rename(vp, to, false); Head(201, "Created", null, 0); } else Simple(403, "Same resource"); return; }
+            if (fs.Within(to, vp) || fs.Within(vp, to)) { Simple(409, "Source and destination overlap"); return; }
             var te = fs.Stat(to);
             if (te != null && !overwrite) { Simple(412); return; }
             if (fs.Stat(fs.Resolve(Vfs.Parent(to.Virtual))) == null) { Simple(409); return; }
@@ -516,7 +520,7 @@ namespace NowNet
         {
             if (!e.IsDir)
             {
-                using (var a = fs.OpenRead(from)) using (var b = fs.OpenWrite(to, FileMode.Create)) a.CopyTo(b, 256 * 1024);
+                using (var a = fs.OpenRead(from)) using (var b = fs.OpenWrite(to, FileMode.Create)) { a.CopyTo(b, 256 * 1024); Vfs.Finish(b); }
                 return;
             }
             fs.Mkdir(to);

@@ -23,10 +23,12 @@ namespace SncClient
         public TState State;
         public string Error;
         public DateTime Started, Ended;
-        public string Name => Up ? Path.GetFileName(Local.TrimEnd('\\')) : RPath.Name(Remote);
+        public string Name => Up ? Path.GetFileName(Local.TrimEnd(Path.DirectorySeparatorChar)) : RPath.Name(Remote);
         internal CancellationTokenSource Cts = new CancellationTokenSource();
         internal int Tries;
         internal bool Decided;   // 겹침 처리를 이미 정함 (다시 시도할 때 또 묻지 않음)
+        internal bool Over;      // 있던 파일을 덮어쓰는 중: 다 받은 뒤에 바꿔 넣고, 올리기는 끊기면 처음부터
+        internal string Part;    // 덮어쓰기: 다 받을 때까지 쓰는 옆의 임시 파일
         public double Speed;       // B/s (진행 중일 때)
     }
 
@@ -96,7 +98,7 @@ namespace SncClient
         public TJob Upload(string local, string remoteDir)
         {
             bool dir = Directory.Exists(local);
-            var j = new TJob { Up = true, Local = local, IsDir = dir, Remote = RPath.Join(remoteDir, Path.GetFileName(local.TrimEnd('\\'))) };
+            var j = new TJob { Up = true, Local = local, IsDir = dir, Remote = RPath.Join(remoteDir, Path.GetFileName(local.TrimEnd(Path.DirectorySeparatorChar))) };
             if (!dir) { var fi = new FileInfo(local); j.Size = fi.Length; j.MTime = fi.LastWriteTimeUtc; }
             Add(j); return j;
         }
@@ -109,11 +111,26 @@ namespace SncClient
         /// <summary>Windows 에서 못 쓰는 글자는 바꿈</summary>
         public static string SafeName(string n)
         {
+#if LINUX
+            n = n.Replace('/', '_').Replace('\0', '_'); return n.Length == 0 || n == "." || n == ".." ? "_" : n;
+#else
             foreach (var c in Path.GetInvalidFileNameChars()) n = n.Replace(c, '_');
             n = n.TrimEnd(' ', '.');
             var stem = n.Split('.')[0].ToUpperInvariant();
             if (new[] { "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "LPT1", "LPT2", "LPT3" }.Contains(stem)) n = "_" + n;
             return n.Length == 0 ? "_" : n;
+#endif
+        }
+
+        // ── 이번에 만든 이름: 대소문자만 다르거나 못 쓰는 글자를 바꿔 같아진 두 파일이 서로 덮지 않게 ──
+        readonly Dictionary<string, TJob> _made = new Dictionary<string, TJob>(StringComparer.OrdinalIgnoreCase);
+        /// <summary>같은 이름을 먼저 맡은 다른 작업이 있으면 그것이 끝날 때까지 기다렸다가 true</summary>
+        bool Taken(TJob j, string key)
+        {
+            TJob o; lock (_made) { if (!_made.TryGetValue(key, out o)) { _made[key] = j; return false; } }
+            if (o == j || o.Up != j.Up || (j.Up ? o.Local == j.Local : o.Remote == j.Remote)) return false;
+            while (!_stop && !j.Cts.IsCancellationRequested && (o.State == TState.Running || o.State == TState.Queued && o.Tries > 0)) Thread.Sleep(50);
+            return o.State == TState.Done || o.State == TState.Failed;
         }
 
         void Add(TJob j, bool front = false)
@@ -183,7 +200,14 @@ namespace SncClient
                             lock (_jobs) _running--;
                             continue;
                         }
-                        else { j.State = TState.Failed; j.Error = ex is RemoteException ? ex.Message : Remotes.Friendly(ex); Kit.Log("transfer " + j.Remote + ": " + ex); }
+                        else
+                        {
+                            j.State = TState.Failed; j.Error = ex is RemoteException ? ex.Message : Remotes.Friendly(ex);
+#if LINUX
+                            if (j.Up && j.Name.IndexOfAny(new[] { '\\', ':', '*', '?', '"', '<', '>', '|' }) >= 0) j.Error += " " + I18n.T("이름에 Windows 가 쓸 수 없는 글자가 있습니다. 서버가 Windows 라면 이름을 바꿔 올리세요.");
+#endif
+                            Kit.Log("transfer " + j.Remote + ": " + ex);
+                        }
                     }
                     j.Ended = DateTime.Now; j.Speed = 0;
                     lock (_jobs) _running--;
@@ -224,7 +248,7 @@ namespace SncClient
             {
                 if (File.Exists(j.Local)) throw new RemoteException(I18n.T("같은 이름의 파일이 있어 폴더를 만들 수 없습니다."));
                 Directory.CreateDirectory(j.Local);
-                var kids = rem.List(j.Remote).Select(i => new TJob { Up = false, Remote = RPath.Join(j.Remote, i.Name), Local = Path.Combine(j.Local, SafeName(i.Name)), IsDir = i.IsDir, Size = i.Size, MTime = i.MTime }).ToList();
+                var kids = rem.List(j.Remote).Where(i => !(i.Link && i.IsDir)).Select(i => new TJob { Up = false, Remote = RPath.Join(j.Remote, i.Name), Local = Path.Combine(j.Local, SafeName(i.Name)), IsDir = i.IsDir, Size = i.Size, MTime = i.MTime }).ToList();
                 lock (_jobs) foreach (var k in kids.OrderBy(k => k.IsDir)) { k.Id = ++_ids; _jobs.Add(k); }
                 LocalChanged?.Invoke(Path.GetDirectoryName(j.Local));
             }
@@ -248,15 +272,18 @@ namespace SncClient
         void Down(TJob j, IRemote rem, CancellationToken ct)
         {
             long off = 0;
-            if (File.Exists(j.Local) && !j.Decided)
+            if (!j.Decided && Taken(j, "d:" + j.Local) && File.Exists(j.Local)) j.Local = Unique(j.Local);
+            else if (File.Exists(j.Local) && !j.Decided)
             {
                 var fi = new FileInfo(j.Local);
                 var c = Decide(j, new RItem { Name = fi.Name, Size = fi.Length, MTime = fi.LastWriteTimeUtc });
                 if (c == Conflict.Skip) { j.State = TState.Skipped; return; }
                 if (c == Conflict.Rename) j.Local = Unique(j.Local);
                 if (c == Conflict.Resume) off = fi.Length;
+                if (c == Conflict.Overwrite) { j.Over = true; j.Part = PartName(j.Local); }
             }
-            else if (j.Done > 0 && File.Exists(j.Local)) off = Math.Min(new FileInfo(j.Local).Length, j.Done);   // 끊긴 뒤 다시
+            else if (j.Done > 0 && File.Exists(j.Part ?? j.Local)) off = Math.Min(new FileInfo(j.Part ?? j.Local).Length, j.Done);   // 끊긴 뒤 다시
+            var target = j.Part ?? j.Local;
             j.Decided = true; j.Done = off;
             var sw = Stopwatch.StartNew(); long last = off; var lastT = 0.0;
             Action<long> prog = n =>
@@ -264,17 +291,39 @@ namespace SncClient
                 Interlocked.Add(ref j.Done, n);
                 var t = sw.Elapsed.TotalSeconds; if (t - lastT >= 0.5) { j.Speed = (j.Done - last) / (t - lastT); last = j.Done; lastT = t; }
             };
+            try
+            {
             if (rem is NowRemote nr && off == 0 && j.Size >= NowRemote.SplitAbove && Parallel > 1)
-                try { NowRemote.ParallelDownload(nr, j.Remote, j.Size, j.Local, Math.Max(4, Parallel), prog, ct); }
+                try { NowRemote.ParallelDownload(nr, j.Remote, j.Size, target, Math.Max(4, Parallel), prog, ct); }
                 catch { j.Done = 0; throw; }   // 조각이 군데군데 받아졌으니 다시 하면 처음부터
             else
-                using (var f = new FileStream(j.Local, off > 0 ? FileMode.OpenOrCreate : FileMode.Create, FileAccess.Write, FileShare.Read, 1 << 16))
+                using (var f = new FileStream(target, off > 0 ? FileMode.OpenOrCreate : FileMode.Create, FileAccess.Write, FileShare.Read, 1 << 16))
                 {
                     f.SetLength(off); f.Position = off;
                     rem.Download(j.Remote, f, off, prog, ct);
                 }
-            if (j.MTime > DateTime.MinValue) try { File.SetLastWriteTimeUtc(j.Local, j.MTime); } catch { }
+            if (j.MTime > DateTime.MinValue) try { File.SetLastWriteTimeUtc(target, j.MTime); } catch { }
+            if (j.Part != null) { Swap(j.Part, j.Local); j.Part = null; }
+            }
+            catch { if (j.Part != null && (ct.IsCancellationRequested || rem.Alive || j.Tries >= 3)) try { File.Delete(j.Part); } catch { } throw; }   // 다시 할 것이면 받은 만큼 두고, 아니면 치움. 있던 파일은 그대로
             LocalChanged?.Invoke(Path.GetDirectoryName(j.Local));
+        }
+
+        static string PartName(string local)
+        {
+            string dir = Path.GetDirectoryName(local), n = Path.GetFileName(local); while (System.Text.Encoding.UTF8.GetByteCount(n) > 200) n = n.Substring(0, n.Length - 1);
+            return Path.Combine(dir, n + "." + Guid.NewGuid().ToString("N").Substring(0, 6) + ".syncpier~");
+        }
+        /// <summary>다 받은 파일을 있던 파일 자리에 (이 순간에만 바뀜)</summary>
+        static void Swap(string part, string to)
+        {
+#if LINUX
+            Nix.Rename(part, Nix.Stat(to) is { IsLink: true } ? Nix.RealPath(to) ?? to : to);
+#else
+            if (!File.Exists(to)) { File.Move(part, to); return; }
+            var a = File.GetAttributes(to); if ((a & FileAttributes.ReadOnly) != 0) File.SetAttributes(to, a & ~FileAttributes.ReadOnly);
+            File.Replace(part, to, null, true);
+#endif
         }
 
         void Up(TJob j, IRemote rem, CancellationToken ct)
@@ -282,14 +331,17 @@ namespace SncClient
             long off = 0;
             var st = rem.Stat(j.Remote);
             if (st != null && st.IsDir) throw new RemoteException(I18n.T("같은 이름의 폴더가 있습니다."));
+            if (!j.Decided && Taken(j, "u:" + j.Remote) && (st = rem.Stat(j.Remote)) != null) { j.Remote = UniqueRemote(rem, j.Remote); st = null; }
             if (st != null && !j.Decided)
             {
                 var c = Decide(j, st);
                 if (c == Conflict.Skip) { j.State = TState.Skipped; return; }
                 if (c == Conflict.Rename) j.Remote = UniqueRemote(rem, j.Remote);
                 if (c == Conflict.Resume) off = st.Size;
+                if (c == Conflict.Overwrite) j.Over = true;
             }
-            else if (j.Done > 0 && st != null) off = Math.Min(st.Size, j.Done);
+            // 끊긴 뒤 다시: 보냈다고 센 만큼이 다 적혔다는 보장이 없음 → 서버에 있는 만큼만 믿고, 그보다 크면(자리를 미리 잡았거나 옛 파일) 처음부터
+            else if (j.Done > 0 && st != null && !j.Over && st.Size <= j.Done) off = st.Size;
             if (off > 0 && rem is DavRemote) off = 0;   // WebDAV 는 이어 올리기 불가 → 처음부터
             j.Decided = true; j.Done = off;
             var sw = Stopwatch.StartNew(); long last = off; var lastT = 0.0;
@@ -325,9 +377,14 @@ namespace SncClient
         /// <summary>원격 삭제 (폴더면 안의 것부터) — NOW 는 서버가 한 번에</summary>
         public static void DeleteTree(IRemote rem, string path, bool isDir, CancellationToken ct = default(CancellationToken))
         {
-            if (!isDir || rem is NowRemote) { rem.Delete(path, isDir); return; }
-            foreach (var i in rem.List(path)) { ct.ThrowIfCancellationRequested(); DeleteTree(rem, RPath.Join(path, i.Name), i.IsDir, ct); }
-            rem.Delete(path, true);
+            if (!isDir || rem is NowRemote || rem is DavRemote) { rem.Delete(path, isDir); return; }   // WebDAV 의 DELETE 는 폴더째가 규칙
+            // 폴더를 가리키는 링크면 링크만: 따라 들어가면 가리키는 폴더 안이 지워짐
+            if (rem is SftpRemote || rem is FtpRemote) { var n = RPath.Name(path); if (rem.List(RPath.Parent(path)).Any(x => x.Link && x.Name == n)) { rem.Delete(path, false); return; } }
+            Clear(rem, path, ct); rem.Delete(path, true);
+        }
+        static void Clear(IRemote rem, string path, CancellationToken ct)
+        {
+            foreach (var i in rem.List(path)) { ct.ThrowIfCancellationRequested(); var p = RPath.Join(path, i.Name); if (i.IsDir && !i.Link) { Clear(rem, p, ct); rem.Delete(p, true); } else rem.Delete(p, false); }
         }
     }
 }

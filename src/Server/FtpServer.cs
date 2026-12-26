@@ -453,7 +453,7 @@ namespace NowNet
                 try
                 {
                     using (var d = OpenData()) { n = Copy(d, f, true); CloseData(d); }
-                    f.Flush();
+                    f.Flush(); Vfs.Finish(f);
                     Reply(226, "Transfer complete.");
                     Hub.Event("FTP", _userName, PeerIp, (append || rest > 0 ? "이어 올리기 " : "업로드 ") + vp.Virtual + " (" + SftpServer.Fmt(n) + ")");
                 }

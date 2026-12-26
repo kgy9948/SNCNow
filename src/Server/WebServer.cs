@@ -346,6 +346,7 @@ namespace NowNet
                     {
                         var b = new byte[256 * 1024]; int n;
                         while ((n = ReadBody(b, 0, b.Length)) > 0) { f.Write(b, 0, n); total += n; s.Hs.Up += n; }
+                        Vfs.Finish(f);
                     }
                     if (q.TryGetValue("mt", out var mt) && double.TryParse(mt, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var ms))
                         try { fs.SetTimes(vp, new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddMilliseconds(ms), null); } catch { }
@@ -614,8 +615,12 @@ namespace NowNet
                     string p = q.TryGetValue("p", out var pp) ? pp : "";
                     if (p.Length == 0)
                     {
+#if LINUX
+                        q["p"] = p = "/"; var drives = new List<object> { MiniJson.O("n", "/", "p", "/", "label", ""), MiniJson.O("n", Kit.Home, "p", Kit.Home, "label", "") };
+#else
                         var drives = DriveInfo.GetDrives().Where(d => { try { return d.IsReady; } catch { return false; } })
                             .Select(d => (object)MiniJson.O("n", d.Name.TrimEnd('\\'), "p", d.Name, "label", SafeLabel(d))).ToList();
+#endif
                         Json(MiniJson.O("ok", true, "path", "", "parent", null, "dirs", drives)); return;
                     }
                     var di = new DirectoryInfo(p);

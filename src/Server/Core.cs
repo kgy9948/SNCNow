@@ -75,7 +75,14 @@ namespace NowNet
         public string LocalUserName = "";
         public User LocalUser => Users.FirstOrDefault(u => u.Active && string.Equals(u.Name, LocalUserName, StringComparison.OrdinalIgnoreCase)) ?? Users.FirstOrDefault(u => u.Active);
         public bool Sftp = true, Ftp = true, Dav = false, Now = true, Discovery = true, LanOnly = true, FtpTlsRequired = false, DavTls = false;
-        public int SftpPort = 22, FtpPort = 21, DavPort = 8080, NowPort = 7980, PasvMin = 50000, PasvMax = 50100;
+#if LINUX
+        /// <summary>리눅스에서 1024 아래는 관리자만 열 수 있음</summary>
+        public int SftpPort = 2222, FtpPort = 2121;
+        public int DavPort
+#else
+        public int SftpPort = 22, FtpPort = 21, DavPort
+#endif
+            = 8080, NowPort = 7980, PasvMin = 50000, PasvMax = 50100;
         public string ServerName = Environment.MachineName;
         /// <summary>웹 (브라우저): 사용자는 파일 탐색기, 관리자는 서버 관리</summary>
         public bool Web = false, WebTls = false;
@@ -99,14 +106,15 @@ namespace NowNet
 
         /// <summary>마지막으로 읽은 때 (감시를 켜기 전에 바뀐 것도 놓치지 않으려고)</summary>
         public static DateTime LoadedUtc;
-        public static ServerConfig Load()
+        public static ServerConfig Load() => Reload() ?? new ServerConfig();
+        /// <summary>파일이 없거나 읽지 못하면 null → 돌고 있는 쪽은 쓰던 설정을 그대로 (기본값으로 바꾸면 사용자가 모두 사라진 채 저장될 수 있음)</summary>
+        public static ServerConfig Reload()
         {
             var c = new ServerConfig();
             LoadedUtc = DateTime.UtcNow;
             try
             {
-                if (!File.Exists(FilePath)) return c;
-                var o = MiniJson.Parse(File.ReadAllText(FilePath, Encoding.UTF8));
+                var o = SafeFile.ReadJson(FilePath); if (o == null) return null;
                 bool B(string k, bool d) => MiniJson.Bool(o, d, k);
                 int N(string k, int d) => (int)MiniJson.Num(o, d, k);
                 c.On = B("on", false); c.LocalUserName = MiniJson.Str(o, "localUser") ?? "";
@@ -137,7 +145,7 @@ namespace NowNet
                     if (u.Name != "") c.Users.Add(u);
                 }
             }
-            catch (Exception ex) { Kit.Log("server.json 읽기 실패: " + ex.Message); }
+            catch (Exception ex) { Kit.Log("server.json 읽기 실패: " + ex.Message); return null; }
             return c;
         }
 
@@ -151,12 +159,7 @@ namespace NowNet
                 "users", Users.Select(u => (object)MiniJson.O("name", u.Name, "salt", u.Salt, "hash", u.Hash, "iter", (double)u.Iter, "enabled", u.Enabled, "lastLogin", u.LastLogin, "link", u.LinkHash, "maxKBs", (double)u.MaxKBs, "maxConn", (double)u.MaxConn, "expires", u.Expires, "keys", u.Keys.Select(k => (object)k).ToList(),
                     "mounts", u.Mounts.Select(m => (object)MiniJson.O("name", m.Name, "path", m.Path, "write", m.Write)).ToList())).ToList());
             lock (L)
-            {
-                Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
-                var tmp = FilePath + ".tmp";
-                File.WriteAllText(tmp, MiniJson.Write(o), new UTF8Encoding(false));
-                if (File.Exists(FilePath)) File.Replace(tmp, FilePath, null); else File.Move(tmp, FilePath);
-            }
+                SafeFile.Write(FilePath, MiniJson.Write(o));
         }
 
         public User Find(string name) => Users.FirstOrDefault(u => string.Equals(u.Name, name, StringComparison.OrdinalIgnoreCase));
@@ -212,10 +215,16 @@ namespace NowNet
             lock (Fails) Fails.Remove(ip?.ToString() ?? "");
             if (!(proto == "WebDAV" && u.LastLogin.Length > 0 && (DateTime.Now - Parse(u.LastLogin)).TotalMinutes < 5))
             {
-                u.LastLogin = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
-                ThreadPool.QueueUserWorkItem(_ => { try { Config.Save(); } catch { } });
+                u.LastLogin = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"); Touch(u);
             }
             return u;
+        }
+        /// <summary>마지막 로그인만 적음. 파일의 지금 내용에 더함: 들고 있던 설정을 통째로 쓰면 창 · 명령줄이 방금 바꾼 것(새 사용자 · 비밀번호)이 되돌아감</summary>
+        static readonly object TouchLock = new object();
+        static void Touch(User u)
+        {
+            string n = u.Name, at = u.LastLogin;
+            ThreadPool.QueueUserWorkItem(_ => { try { lock (TouchLock) { var c = ServerConfig.Reload(); var x = c?.Find(n); if (x == null) return; x.LastLogin = at; c.Save(); } } catch (Exception ex) { Kit.Log("마지막 로그인 저장 실패: " + ex.Message); } });
         }
         /// <summary>공개 키 로그인. probe = 서명 없이 "이 키 받나요?" 물어보기 (실패로 세지 않음)</summary>
         public static User LoginKey(string name, byte[] blob, bool probe, bool sigOk, IPAddress ip, string proto)
@@ -228,7 +237,7 @@ namespace NowNet
             if (!ok || !sigOk) { Fail(ip); Event(proto, name, ip, "로그인 실패 (공개 키)"); return null; }
             lock (Fails) Fails.Remove(ip?.ToString() ?? "");
             u.LastLogin = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
-            ThreadPool.QueueUserWorkItem(_ => { try { Config.Save(); } catch { } });
+            Touch(u);
             return u;
         }
         static DateTime Parse(string s) => DateTime.TryParse(s, out var d) ? d : DateTime.MinValue;

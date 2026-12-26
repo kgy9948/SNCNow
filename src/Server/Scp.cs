@@ -166,8 +166,11 @@ namespace NowNet
                             if (_s != null) _s.Up += n;
                         }
                     }
-                    finally { fsOut?.Dispose(); }
+                    finally { if (left == 0 && err == null && fsOut != null) Vfs.Finish(fsOut); fsOut?.Dispose(); }
                     WaitAck();  // 클라이언트가 보낸 끝 표시
+#if LINUX
+                    if (err == null) try { _fs.SetMode(dest, Convert.ToUInt32(parts[0], 8) & ~NowKit.Nix.Umask); } catch { }
+#endif
                     if (err == null && mt.HasValue) { try { _fs.SetTimes(dest, mt, at); } catch { } }
                     mt = at = null;
                     if (err != null) { Warn(dest.Virtual + ": " + err); continue; }

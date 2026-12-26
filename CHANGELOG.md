@@ -1,5 +1,17 @@
 # 변경 내역
 
+## 1.3.1 — 리눅스 시험판 (2026-12-26) · Linux test version
+- **SyncPier 가 리눅스에서도 됩니다** (x64 · arm64, AppImage · deb · rpm · pacman · tar.gz). 서버와 파일 전송이 한 창에 있고, Windows 판과 서로 접속합니다
+- 창 없이 켜 두기(systemd 사용자 서비스), 방화벽 · 낮은 포트를 여는 명령 보기, 열쇠고리에 비밀번호 열쇠 두기, 공유 폴더 밖을 가리키는 링크 막기, 권한(SFTP · SCP) 주고받기
+- 받다가 끊겨도 있던 파일이 그대로 있고, 다른 기기가 덮어쓰다 끊기면 앞의 파일을 휴지통에 남깁니다
+- **아직 없는 것**: Windows 공유(SMB) · 한눈에 페이지 · 한 창 보기 · 서버 여러 개를 탭으로 · 창 밖이나 두 목록 사이로 끌기 · 받을 폴더 골라 받기 · 숨긴 파일 보기 · 경로 복사 · 사이트 복제와 가져오기 · 사이트마다 동시 전송 수와 처음 열 폴더 · 같은 이름일 때의 기본 동작 · 남은 시간 · 오류 복사 · 속도 묶음과 사용자별 제한 · 우선순위 · 옛 ServerNow · ClientNow 설정 가져오기 · 켜기 전 기다리기 · 관리자 권한으로 켜기 · 시스템 실험 기능 3개 · FireGuard 에 포트 알리기. 사용 기한 · 허용과 차단 주소 · 웹 관리자 비밀번호 · 공유 링크 · 공유기 포트 · FTP 데이터 포트 · NowLink · 여러 SSH 키는 명령줄로만 됩니다. 폰 앱과는 이 판에서 시험하지 않았습니다
+
+---
+- **SyncPier now runs on Linux** (x64 and arm64; AppImage, deb, rpm, pacman, tar.gz). Server and file transfer share one window, and it connects to and from the Windows version
+- Keeps running without a window (systemd user service), shows the commands that open a firewall or low ports, keeps the password key in the keyring, refuses links that lead outside a shared folder, and carries permissions over SFTP and SCP
+- An interrupted download leaves your existing file as it was. If another device is cut off while overwriting a file here, the previous file goes to the trash
+- **Not there yet**: Windows shares (SMB), the overview page, the one-pane view, several servers in tabs, dragging out of the window or between the lists, download to a chosen folder, hidden files, copying paths, duplicating and importing sites, per-site parallel transfers and start folder, a default action for existing files, remaining time, copying errors, speed presets and per-user limits, priority, importing ServerNow and ClientNow settings, start delay, starting as administrator, the three system experiments, and announcing ports to FireGuard. User expiry, allowed and blocked addresses, the web admin password, share links, router ports, the FTP data ports, NowLink and several SSH keys work only on the command line. Not tested with the phone app in this version
+
 ## 1.3.1 (2026-12-25) — 창 크기와 업데이트 고침 · Window size and update fixes
 - PC 에서 창을 최대화 · 최소화했다가 되돌릴 때마다 길어져 전송 줄이 화면 밖으로 나가던 문제를 고쳤습니다
 - 앱 안에서 업데이트하면 지금 쓰는 SyncPier 가 그 자리에서 바뀝니다. 모든 사용자용으로 폴더를 직접 골라 설치했을 때 사용자 폴더에 하나 더 깔리고 쓰던 것은 옛 버전으로 남던 문제를 고쳤습니다 (PC)

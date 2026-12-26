@@ -192,7 +192,7 @@ namespace SncClient
             {
                 int eq = f.IndexOf('='); if (eq < 0) continue;
                 var k = f.Substring(0, eq).ToLowerInvariant(); var v = f.Substring(eq + 1);
-                if (k == "type") { var t = v.ToLowerInvariant(); if (t == "cdir" || t == "pdir") return null; it.IsDir = t == "dir" || t.StartsWith("os.unix=slink") && false; }
+                if (k == "type") { var t = v.ToLowerInvariant(); if (t == "cdir" || t == "pdir") return null; it.IsDir = t == "dir"; it.Link = t.StartsWith("os.unix=slink"); }
                 else if (k == "size") long.TryParse(v, out it.Size);
                 else if (k == "modify" && v.Length >= 14 && DateTime.TryParseExact(v.Substring(0, 14), "yyyyMMddHHmmss", CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var d)) it.MTime = d;
                 else if (k == "perm") it.ReadOnly = !(v.Contains("w") || v.Contains("c") || v.Contains("a"));
@@ -208,7 +208,7 @@ namespace SncClient
             if (m.Success)
             {
                 var it = new RItem { IsDir = m.Groups[1].Value == "d" || m.Groups[1].Value == "l", Size = long.Parse(m.Groups[2].Value), Name = m.Groups[4].Value, MTime = DateTime.MinValue };
-                if (m.Groups[1].Value == "l") { int a = it.Name.IndexOf(" -> "); if (a > 0) it.Name = it.Name.Substring(0, a); }
+                if (m.Groups[1].Value == "l") { it.Link = true; int a = it.Name.IndexOf(" -> "); if (a > 0) it.Name = it.Name.Substring(0, a); }
                 var ds = Regex.Replace(m.Groups[3].Value, @"\s+", " ");
                 if (DateTime.TryParseExact(ds, new[] { "MMM d HH:mm", "MMM d yyyy", "MMM d H:mm" }, CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out var d))
                 {

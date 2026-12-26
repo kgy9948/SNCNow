@@ -69,6 +69,9 @@ namespace NowNet
     /// <summary>파일 · 폴더를 Windows 휴지통으로 (SHFileOperation, 창 없이)</summary>
     public static class Recycle
     {
+#if LINUX
+        public static bool Send(string path) { var bad = Bin.Recycle(new[] { path }); if (bad.Count == 0) return true; Hub.Event("", "", "", "휴지통으로 보내지 못해 바로 지움: " + System.IO.Path.GetFileName(path)); return false; }
+#else
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
         struct SHFILEOPSTRUCT
         {
@@ -93,6 +96,7 @@ namespace NowNet
             }
             catch (Exception ex) { Kit.Log("휴지통으로 보내기 실패: " + ex.Message); return false; }
         }
+#endif
     }
 
     /// <summary>웹 공유 링크: 로그인 없이 파일(폴더는 ZIP)을 받는 주소. 토큰은 SHA-256 만 저장</summary>
@@ -169,6 +173,7 @@ namespace NowNet
             new Item { Key = "awake", Name = "접속 · 전송 중에는 잠자기 막기", Desc = "다른 기기가 접속해 있거나 파일을 주고받는 동안 이 PC 가 절전(잠자기)으로 들어가지 않게 합니다. 모두 끝나면 바로 풀리고, SyncPier 를 끝내도 풀립니다 (Windows 설정은 바꾸지 않음)." },
             new Item { Key = "notify", Name = "접속 알림", Desc = "누가 로그인하면 알림 영역에 풍선 알림을 띄웁니다 (같은 사용자 · 주소는 10분에 한 번)." },
             new Item { Key = "done", Name = "전송이 끝나면 알림", Desc = "SyncPier 창이 뒤에 있을 때 대기열의 전송이 모두 끝나면 작업 표시줄 단추를 깜빡이고 알림 소리를 냅니다." },
+#if !LINUX
             new Item { Key = "netpower", Name = "네트워크 절전 끄기 (시스템)", Desc = "연결된 랜 · Wi-Fi 어댑터의 '전원을 절약하기 위해 컴퓨터가 이 장치를 끌 수 있음' 과 전원 계획의 Wi-Fi 절전 모드를 꺼서, 오래 켜 둔 서버의 연결 끊김 · 느린 첫 응답을 줄입니다.",
                 Apply = NetPowerApply, Revert = NetPowerRevert,
                 Warn = "Windows 시스템 설정을 바꿉니다.\n\n바꾸는 것:\n• 지금 연결된 실제 네트워크 어댑터의 '전원을 절약하기 위해 컴퓨터가 이 장치를 끌 수 있음' (WMI root\\wmi MSPower_DeviceEnable.Enable) → 끔\n• 현재 전원 계획의 '무선 어댑터 설정 › 절전 모드' (powercfg 19cbb8fa… / 12bbebe6…) 전원 연결 · 배터리 → 최대 성능(0)\n\n생길 수 있는 문제:\n• 노트북은 배터리가 조금 더 빨리 닳고 발열이 늘 수 있음\n• 적용하는 순간 네트워크가 몇 초 끊길 수 있음 (드라이버에 따라)\n\n되돌리기: 이 항목을 끄거나 '실험실 › 모두 되돌리기' 를 누르면 바꾸기 전 값(어댑터마다 · 전원 계획 AC/DC)으로 정확히 돌아갑니다. SyncPier 를 제거할 때도 자동으로 되돌립니다." },
@@ -178,6 +183,7 @@ namespace NowNet
             new Item { Key = "smbthrottle", Name = "SMB 대역폭 제한 끄기 (시스템)", Desc = "Windows SMB 클라이언트의 대역폭 제한(EnableBandwidthThrottling)을 꺼서, 지연이 큰 연결(VPN · 먼 NAS)에서 SMB 사이트 · 탐색기 복사 속도를 올려 봅니다.",
                 Apply = SmbApply, Revert = SmbRevert,
                 Warn = "Windows 시스템 설정을 바꿉니다 (관리자 권한 필요).\n\n바꾸는 것:\n• SMB 클라이언트 설정 EnableBandwidthThrottling → False (Set-SmbClientConfiguration)\n  = HKLM\\SYSTEM\\CurrentControlSet\\Services\\LanmanWorkstation\\Parameters 의 DisableBandwidthThrottling (DWORD) → 1\n\n생길 수 있는 문제:\n• 느린 회선에서 큰 SMB 복사를 하는 동안 같은 PC 의 다른 네트워크 작업(통화 · 게임 등)이 느려질 수 있음\n• 이 PC 의 모든 SMB 연결(탐색기 · 네트워크 드라이브 포함)에 적용됨\n\n되돌리기: 이 항목을 끄거나 '실험실 › 모두 되돌리기' 를 누르면 바꾸기 전 값(없던 값이면 지움)으로 정확히 돌아갑니다. SyncPier 를 제거할 때도 자동으로 되돌립니다." },
+#endif
         };
         static readonly string[] ServerOnly = { "decoy", "bigbuf", "hash", "hidehidden", "notify" }, ClientOnly = { "done", "smbthrottle" };
         /// <summary>쓰는 기능의 항목만 (Windows 설정을 바꿔 둔 것은 되돌릴 수 있게 늘 보임)</summary>
@@ -221,6 +227,7 @@ namespace NowNet
             return errs;
         }
 
+#if !LINUX
         // ── 시스템: 네트워크 절전 끄기 ──
         const string WifiSub = "19cbb8fa-5279-450e-9fac-8a3d5fedd0c1", WifiSet = "12bbebe6-58d6-4636-95bb-3217ef867c1a";
         static readonly System.Text.RegularExpressions.Regex Guid_ = new System.Text.RegularExpressions.Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
@@ -294,6 +301,7 @@ namespace NowNet
             using (var r = NowLabs.RegTweak.Hklm64) return NowLabs.RegTweak.RevertReg("throttle", r, ThrPath, ThrName);
         }
 
+#endif
         // ── 접속 중 잠자기 막기 (한 스레드가 5초마다 확인 — SetThreadExecutionState 는 부른 스레드에 붙음) ──
         static Thread _awake;
         static readonly AutoResetEvent AwakeEv = new AutoResetEvent(false);
@@ -316,6 +324,7 @@ namespace NowNet
             }
         }
 
+#if !LINUX
         // ── 시스템: SMB 대역폭 제한 ──
         const string LwPath = @"SYSTEM\CurrentControlSet\Services\LanmanWorkstation\Parameters", LwName = "DisableBandwidthThrottling";
         static string SmbApply()
@@ -349,8 +358,13 @@ namespace NowNet
             return null;
         }
 
+#endif
         // ── 전송 중 잠자기 막기 · 끝나면 알림 (창의 1초 타이머가 부름) ──
         static volatile bool _transfer;
+#if LINUX
+        /// <summary>전송이 막 끝났고 알려야 하면 true</summary>
+        public static bool Tick(bool busy) { bool was = _transfer; if (was == busy) return false; _transfer = busy; AwakeKick(); return was && On("done"); }
+#else
         public static void Tick(System.Windows.Forms.Form f, bool busy)
         {
             bool was = _transfer; if (was == busy) return;
@@ -374,6 +388,7 @@ namespace NowNet
             catch { }
         }
 
+#endif
         // ── 접속 알림: 같은 사용자 · 주소는 10분에 한 번 ──
         static readonly Dictionary<string, DateTime> Seen = new Dictionary<string, DateTime>();
         /// <summary>알릴 로그인이면 true</summary>

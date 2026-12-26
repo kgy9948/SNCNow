@@ -26,6 +26,9 @@ namespace SNCNow
             var done = new ManualResetEvent(false);
             Roles.Changed += () => { if (!Roles.Server) { Cli.Out(I18n.T("서버 기능을 꺼서 멈춥니다.")); done.Set(); } };
             Console.CancelKeyPress += (s, e) => { e.Cancel = true; done.Set(); };
+#if LINUX
+            using var term = System.Runtime.InteropServices.PosixSignalRegistration.Create(System.Runtime.InteropServices.PosixSignal.SIGTERM, c => { c.Cancel = true; done.Set(); });
+#endif
             // 다른 곳(GUI · CLI)에서 설정을 바꾸면 다시 읽음
             using (var w = Watch()) done.WaitOne();
             Servers.StopAll();
@@ -44,10 +47,20 @@ namespace SNCNow
                 if (string.Equals(e.Name, "role.json", StringComparison.OrdinalIgnoreCase)) { tr?.Dispose(); tr = new System.Threading.Timer(_ => { try { Role(); } catch (Exception ex) { Kit.Log("role.json: " + ex.Message); } }, null, 100, Timeout.Infinite); return; }
                 if (!string.Equals(e.Name, "server.json", StringComparison.OrdinalIgnoreCase)) return;
                 t?.Dispose();
-                t = new System.Threading.Timer(_ => { try { Hub.Config = ServerConfig.Load(); Servers.Apply(); } catch { } }, null, 400, Timeout.Infinite);
+                t = new System.Threading.Timer(_ => { try { var c = ServerConfig.Reload(); if (c == null) return; Hub.Config = c; Servers.Apply(); } catch { } }, null, 400, Timeout.Infinite);
             };
             w.Changed += h; w.Created += h; w.Renamed += (s, e) => h(s, e);
+#if LINUX
+            // 이 계정의 inotify 한도가 찼으면: 5초마다 직접 봄
+            try { w.EnableRaisingEvents = true; }
+            catch (IOException)
+            {
+                Kit.Log("inotify 한도가 차서 설정 파일을 5초마다 봄"); var seen = new Dictionary<string, DateTime>(); DateTime At(string n) => File.GetLastWriteTimeUtc(Path.Combine(Kit.DataDir, n)); foreach (var n in new[] { "server.json", "role.json" }) seen[n] = At(n);
+                var poll = new System.Threading.Timer(_ => { lock (seen) foreach (var n in seen.Keys.ToList()) if (At(n) is var x && x != seen[n]) { seen[n] = x; h(null, new FileSystemEventArgs(WatcherChangeTypes.Changed, w.Path, n)); } }, null, 5000, 5000); w.Disposed += (a, b) => poll.Dispose();
+            }
+#else
             w.EnableRaisingEvents = true;
+#endif
             try { if (File.Exists(ServerConfig.FilePath) && File.GetLastWriteTimeUtc(ServerConfig.FilePath) >= ServerConfig.LoadedUtc.AddSeconds(-1)) h(null, new FileSystemEventArgs(WatcherChangeTypes.Changed, w.Path, "server.json")); } catch { }
             try { Role(); } catch { }
             return w;
@@ -198,7 +211,10 @@ namespace SNCNow
         public static bool ValidName(string n) => n.Length >= 1 && n.Length <= 32 && n.All(ch => char.IsLetterOrDigit(ch) && ch < 128 || ch == '.' || ch == '_' || ch == '-');
         public static string MountName(string path)
         {
-            var n = Path.GetFileName(path.TrimEnd('\\'));
+            var n = Path.GetFileName(path.TrimEnd(Path.DirectorySeparatorChar));
+#if LINUX
+            if (string.IsNullOrEmpty(n)) n = "root";
+#endif
             if (string.IsNullOrEmpty(n)) n = path.Substring(0, 1).ToUpperInvariant() + "-drive";
             return n;
         }
@@ -325,6 +341,7 @@ namespace SNCNow
 
         public const string UpnpWarning = "UPnP 로 공유기 포트를 열면 이 PC 가 인터넷에 노출됩니다.\n\n• 인터넷의 누구나 이 PC 의 서버에 접속을 시도할 수 있습니다 (비밀번호 대입 공격 등). 사용자마다 길고 다른 비밀번호를 쓰세요.\n• '같은 네트워크에서만 접속 허용' 이 꺼집니다.\n• FTP 는 열지 않습니다. 암호화되는 SFTP · NOW (또는 HTTPS 로 켠 웹 · WebDAV) 만 여는 것을 권합니다.\n• 공유기 설정이 바뀝니다 — 끄거나, SyncPier 를 끝내거나, 제거하면 연 포트를 닫습니다 (임대 1시간, 20분마다 다시 등록).";
 
+#if !LINUX
         static int SmbCmd(List<string> a)
         {
             string sub = a.Count > 0 ? a[0].ToLowerInvariant() : "list"; if (a.Count > 0) a.RemoveAt(0);
@@ -354,6 +371,7 @@ namespace SNCNow
         }
 
         static int AutoCmd(List<string> a) => AutoStart.Cli(a);
+#endif
 
         /// <summary>NowLink: 이 PC 에 따로 설치한 ClientNow 를 비밀번호 없이 연결 (토큰은 이 PC(127.0.0.1)에서만 통함)</summary>
         static int LinkCmd(List<string> a)
@@ -424,6 +442,7 @@ namespace SNCNow
             var sw = System.Diagnostics.Stopwatch.StartNew(); bool all = true;
             for (int i = 0; i < 20; i++) { var (ek, dk) = MlKem768.KeyGen(); var (k1, ct) = MlKem768.Encaps(ek); all &= Hex(MlKem768.Decaps(dk, ct)) == Hex(k1); if (i == 0) { ct[5] ^= 1; all &= Hex(MlKem768.Decaps(dk, ct)) != Hex(k1); } }
             Check("ML-KEM-768 x20 (" + sw.ElapsedMilliseconds / 20 + " ms)", all);
+#if !LINUX
             // 실험실 시스템 튜닝의 백업 · 복원 (임시 키 HKCU\Software\NowTest 에서만, 끝나면 지움)
             const string tp = @"Software\NowTest\SyncPier";
             try
@@ -443,6 +462,7 @@ namespace SNCNow
                 Check("lab backup: no leftover", hadBackup || !NowLabs.SysBackup.Has("selftest.reg"));
             }
             finally { try { Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(@"Software\NowTest", false); } catch { } }
+#endif
             // UPnP: 설명 XML 해석 + 가짜 공유기(127.0.0.1)로 SOAP 왕복 — 진짜 공유기는 건드리지 않음
             Check("UPnP SSDP LOCATION", Upnp.ParseLocation("HTTP/1.1 200 OK\r\nST: x\r\nLocation: http://192.168.0.1:5000/rootDesc.xml\r\n\r\n") == "http://192.168.0.1:5000/rootDesc.xml");
             var gd = Upnp.ParseDescription("<root><device><friendlyName>Test Router</friendlyName><serviceList><service><serviceType>urn:schemas-upnp-org:service:Layer3Forwarding:1</serviceType><controlURL>/l3f</controlURL></service>"
@@ -478,9 +498,11 @@ namespace SNCNow
             Check("UPnP GetExternalIPAddress", Upnp.ExternalIp(fg) == "203.0.113.5");
             Check("UPnP DeletePortMapping", Upnp.Delete(fg, 40022) == null && got.Count == 4 && got[3].Contains("DeletePortMapping") && got[3].Contains("<NewExternalPort>40022<"));
             fake.Stop();
+#if !LINUX
             // 읽기만 (시스템 값은 바꾸지 않음)
             var sch = Labs.ActiveScheme(); var (wac, wdc) = Labs.WifiIdx(sch);
             Cli.Out("INFO  power scheme " + (sch ?? "-") + " · Wi-Fi power saving AC " + wac + " DC " + wdc + " · adapters allowing power-off " + Labs.NicsAllowingOff().Count);
+#endif
             return bad == 0 ? 0 : 1;
         }
 

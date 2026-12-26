@@ -24,3 +24,7 @@ out/
 /shots/
 /upd/
 __pycache__/
+
+linux/bin/
+linux/obj/
+linux/out/

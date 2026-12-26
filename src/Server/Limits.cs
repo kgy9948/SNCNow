@@ -120,6 +120,7 @@ namespace NowNet
 
         public static void ApplyProcess()
         {
+#if !LINUX
             var c = Hub.Config?.Limits?.Effective() ?? new Limits();
             try
             {
@@ -131,6 +132,7 @@ namespace NowNet
                 SetProcessInformation(me.Handle, 4, ref p, Marshal.SizeOf(typeof(PowerThrottling)));
             }
             catch (Exception ex) { Kit.Log("우선순위 적용 실패: " + ex.Message); }
+#endif
         }
     }
 
@@ -140,6 +142,8 @@ namespace NowNet
         readonly Vfs _fs;
         /// <summary>쓰기로 연 파일의 가상 경로 (실험실: 다 올린 뒤 SHA-256 기록)</summary>
         public string Virtual;
+        /// <summary>끝까지 받음. 리눅스: Aside = 덮어쓰는 동안 옆에 둔 앞의 파일</summary>
+        public bool Complete; internal Action<bool> Closed;
         bool _wrote;
         public LimitedFileStream(Vfs fs, string path, FileMode mode, FileAccess access, FileShare share, int buffer, FileOptions opt = FileOptions.None)
             : base(path, mode, access, share, buffer, opt) { _fs = fs; }
@@ -148,6 +152,7 @@ namespace NowNet
         {
             string name = null; try { name = Name; } catch { }
             base.Dispose(disposing);
+            var c = Closed; Closed = null; if (disposing) c?.Invoke(Complete);
             if (disposing && _wrote && Virtual != null && name != null) Labs.QueueHash(name, Virtual, _fs?.UserName ?? "");
         }
 
